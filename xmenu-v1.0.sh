@@ -3363,7 +3363,6 @@ xmenu_site_batch() (
 xmenu_site_input_batch() (
     _batch_input=$1
     set -f
-    _batch_input=$(printf '%s' "$_batch_input" | tr ',' ' ')
     # shellcheck disable=SC2086
     set -- $_batch_input
     xmenu_site_batch "$@"
