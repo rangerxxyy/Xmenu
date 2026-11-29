@@ -1213,25 +1213,26 @@ install_xkeen_auto() {
         esac
     fi
 
-    [ -x /opt/sbin/xkeen ] || { say "${RED}Не найден /opt/sbin/xkeen после установки.${RESET}"; return 1; }
+    xmenu_xkeen_is_installed || { say "${RED}Не найден /opt/sbin/xkeen после установки.${RESET}"; return 1; }
 
+    _xa_cmd=$(xmenu_xkeen_command) || return 1
     WORK="$ROOT_DIR/work-xkeen-$$"
     [ -z "$WORK" ] || mkdir -p "$WORK" || return 1
     _xr_tag=$(latest_tag XTLS/Xray-core "$WORK/xray-release.json") || { cleanup; return 1; }
     _mh_tag=$(latest_tag MetaCubeX/mihomo "$WORK/mihomo-release.json") || { cleanup; return 1; }
 
     say "Устанавливаю Xray: $_xr_tag"
-    /opt/sbin/xkeen -ux "$_xr_tag"
+    "$_xa_cmd" -ux "$_xr_tag"
     _rc=$?
     [ "$_rc" -eq 0 ] || { say "${RED}Установка Xray $_xr_tag завершилась с кодом $_rc.${RESET}"; cleanup; return "$_rc"; }
 
     say "Устанавливаю Mihomo: $_mh_tag"
-    /opt/sbin/xkeen -um "$_mh_tag"
+    "$_xa_cmd" -um "$_mh_tag"
     _rc=$?
     [ "$_rc" -eq 0 ] || { say "${RED}Установка Mihomo $_mh_tag завершилась с кодом $_rc.${RESET}"; cleanup; return "$_rc"; }
 
     say 'Настраиваю автоматический режим, GeoIP/GeoIPSet, cron и автозагрузку...'
-    /opt/sbin/xkeen -i auto cores=none geo=on geoipset=on cron=off autostart=on
+    "$_xa_cmd" -i auto cores=none geo=on geoipset=on cron=off autostart=on
     _rc=$?
     cleanup
     if [ "$_rc" -ne 0 ]; then
@@ -1247,7 +1248,7 @@ install_xkeen_auto() {
 ensure_xkeen_profile_ready() {
     ensure_network || return 1
     require_space 120000 || return 1
-    if [ ! -x /opt/sbin/xkeen ]; then
+    if ! xmenu_xkeen_is_installed; then
         install_xkeen_stable_binary || return 1
     else
         _profile_channel=$(xkeen_channel)
@@ -1265,7 +1266,7 @@ ensure_xkeen_profile_ready() {
                 ;;
         esac
     fi
-    [ -x /opt/sbin/xkeen ] || { say "${RED}Не найден /opt/sbin/xkeen.${RESET}"; return 1; }
+    xmenu_xkeen_is_installed || { say "${RED}Не найден /opt/sbin/xkeen.${RESET}"; return 1; }
     return 0
 }
 
@@ -1281,13 +1282,14 @@ install_xkeen_core_profile() {
     say "${GREEN}Ручная настройка XKeen Auto — $_profile_label${RESET}"
     say 'Выбранное ядро будет установлено/обновлено; другое ранее установленное ядро автоматически не удаляется.'
     ensure_xkeen_profile_ready || return 1
+    _xp_cmd=$(xmenu_xkeen_command) || return 1
     WORK="$ROOT_DIR/work-xkeen-profile-$$"
     mkdir -p "$WORK" || { cleanup; return 1; }
     _profile_tag=$(latest_tag "$_profile_repo" "$WORK/release.json") || { cleanup; return 1; }
     say "Устанавливаю/обновляю $_profile_label: $_profile_tag"
     case "$_profile_core" in
-        mihomo) /opt/sbin/xkeen -um "$_profile_tag" ;;
-        xray) /opt/sbin/xkeen -ux "$_profile_tag" ;;
+        mihomo) "$_xp_cmd" -um "$_profile_tag" ;;
+        xray) "$_xp_cmd" -ux "$_profile_tag" ;;
     esac
     _profile_rc=$?
     if [ "$_profile_rc" -ne 0 ]; then
@@ -1296,7 +1298,7 @@ install_xkeen_core_profile() {
         return "$_profile_rc"
     fi
     say 'Настраиваю GeoIP/GeoIPSet, cron и автозагрузку XKeen...'
-    /opt/sbin/xkeen -i auto cores=none geo=on geoipset=on cron=off autostart=on
+    "$_xp_cmd" -i auto cores=none geo=on geoipset=on cron=off autostart=on
     _profile_rc=$?
     cleanup
     if [ "$_profile_rc" -ne 0 ]; then
@@ -1331,7 +1333,7 @@ install_manual_bundle_profile() {
 install_xkeen_ui() {
     line; say "${GREEN}XKeen UI — zxc-rv${RESET}"
     ensure_network || return 1
-    [ -x /opt/sbin/xkeen ] || { say 'Сначала установи XKeen.'; return 1; }
+    xmenu_xkeen_is_installed || { say 'Сначала установи XKeen.'; return 1; }
     if xkeen_ui_is_installed; then
         say "${YELLOW}Уже обнаружена панель XKeen UI. Установщик zxc-rv может заменить файлы панели и изменить конфигурацию lighttpd.${RESET}"
         confirm 'Продолжить запуск установщика XKeen UI zxc-rv?' || { say 'Отменено.'; return 1; }
