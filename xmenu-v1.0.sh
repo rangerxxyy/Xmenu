@@ -4231,12 +4231,13 @@ def assess(result, truth):
             continue
         if answer['tc'] or answer['error'] == 'SKIPPED':
             continue
+        if answer['error']:
+            signals.append(name + ': нет ответа на проверяемый домен при работающем UDP')
+            continue
         judged += 1
         ips = answer['ips'] if not answer['error'] and answer['rcode'] == 0 else []
         if not reference.intersection(ips):
             differences += 1
-        if answer['error'] and answer['error'] != 'SKIPPED':
-            signals.append(name + ': нет ответа на проверяемый домен при работающем UDP')
         if answer['rcode'] == 3 or (answer['rcode'] == 0 and not answer['ips'] and not answer['tc']):
             signals.append(name + ': NXDOMAIN/EMPTY при наличии адреса через DoH')
         if answer['ips'] and any(suspicious_ip(ip) for ip in answer['ips']) and all(not suspicious_ip(ip) for ip in reference):

@@ -269,11 +269,11 @@ class DetectorParityTests(unittest.TestCase):
         self.assertFalse(data['control']['error'])
         self.assertEqual(engine.latency_color(data, 'UDP', engine.cell(data)), '33')
 
-    def test_timeout_on_live_udp_counts_in_spoofing(self):
+    def test_timeout_on_live_udp_is_not_a_dns_answer(self):
         data = {'control': self.good(), 'domains': {'blocked.test': engine.failure('TIMEOUT')}, 'invalid': None}
         judged, differences, signals = engine.assess(data, {'blocked.test': {'8.8.8.8'}})
-        self.assertEqual((judged, differences), (1, 1))
-        self.assertTrue(signals)
+        self.assertEqual((judged, differences), (0, 0))
+        self.assertEqual(len(signals), 1)
 
     def test_truth_unions_dot_and_doh_and_excludes_fakeip(self):
         truth = {}
