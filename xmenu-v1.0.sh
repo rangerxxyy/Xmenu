@@ -8950,7 +8950,7 @@ xmenu_discord_status() {
     xmenu_discord_ppe_available && say 'PPE: доступно.' || say 'PPE: недоступно; NFQUEUE продолжает работать.'
     if xmenu_xkeen_is_installed; then
         _xds_exclude=${XMENU_XKEEN_EXCLUDE:-/opt/etc/xkeen/port_exclude.lst}
-        if grep -q '19294:19344' "$_xds_exclude" 2>/dev/null && grep -q '50000:50100' "$_xds_exclude" 2>/dev/null; then
+        if grep -Fxq '19294:19344' "$_xds_exclude" 2>/dev/null && grep -Fxq '50000:50100' "$_xds_exclude" 2>/dev/null; then
             say 'XKeen: Discord-порты исключены.'
         else
             say 'XKeen: порты Discord ещё не исключены.'
@@ -8958,25 +8958,34 @@ xmenu_discord_status() {
     fi
 }
 
-xmenu_discord_xkeen_exclude() {
+xmenu_discord_xkeen_exclude() (
     _xdx_file=${XMENU_XKEEN_EXCLUDE:-/opt/etc/xkeen/port_exclude.lst}
     _xdx_cmd=$(xmenu_xkeen_command) || { say 'XKeen не найден.'; return 1; }
+    acquire_lock || return 1
+    _xdx_stage=''
+    trap 'rm -f "$_xdx_stage"; release_operation_lock' 0
     _xdx_dir=$(dirname "$_xdx_file")
     mkdir -p "$_xdx_dir" || return 1
-    if [ -f "$_xdx_file" ]; then
-        _xdx_bak="$_xdx_file.xmenu.$(date '+%Y%m%d-%H%M%S').bak"
-        cp -p "$_xdx_file" "$_xdx_bak" || return 1
-        touch "$_xdx_file"
-    else
-        : > "$_xdx_file" || return 1
+    [ ! -L "$_xdx_file" ] || return 1
+    _xdx_stage=$(mktemp "$_xdx_dir/.port-exclude.XXXXXX") || return 1
+    _xdx_input=/dev/null
+    if [ -e "$_xdx_file" ]; then
+        [ -f "$_xdx_file" ] && cp -p "$_xdx_file" "$_xdx_stage" || return 1
+        _xdx_input=$_xdx_file
     fi
-    grep -Fxq '19294:19344' "$_xdx_file" || printf '%s\n' '19294:19344' >> "$_xdx_file"
-    grep -Fxq '50000:50100' "$_xdx_file" || printf '%s\n' '50000:50100' >> "$_xdx_file"
+    awk '{ print } $0=="19294:19344" { first=1 } $0=="50000:50100" { second=1 }
+        END { if (!first) print "19294:19344"; if (!second) print "50000:50100" }' "$_xdx_input" > "$_xdx_stage" || return 1
+    if ! cmp -s "$_xdx_stage" "$_xdx_file"; then
+        backup_file "$_xdx_file" || return 1
+        mv -f "$_xdx_stage" "$_xdx_file" || return 1
+    fi
     say "Discord-порты добавлены в $_xdx_file."
-    if pidof xray >/dev/null 2>&1 && confirm 'Перезапустить XKeen сейчас?'; then
-        "$_xdx_cmd" -restart >/dev/null 2>&1 && say 'XKeen перезапускается.'
+    if { pidof xray >/dev/null 2>&1 || pidof mihomo >/dev/null 2>&1; } &&
+        confirm 'Перезапустить XKeen сейчас?'; then
+        "$_xdx_cmd" -restart >/dev/null 2>&1 || { say 'Не удалось перезапустить XKeen.'; return 1; }
+        say 'XKeen перезапускается.'
     fi
-}
+)
 
 xmenu_discord_menu() {
     xmenu_discord_nfqws2_ready || { say 'Для Discord Fix сначала установи nfqws2 (пункт 4).'; return 1; }
