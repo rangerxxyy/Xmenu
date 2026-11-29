@@ -9512,11 +9512,25 @@ xmenu_ipset_apply_file() {
     mkdir -p "$_xia_dir" || return 1
     _xia_stage=$(mktemp "$_xia_dir/.ipset.list.xmenu.XXXXXX") || return 1
     cp "$_xia_source" "$_xia_stage" && chmod 644 "$_xia_stage" || { rm -f "$_xia_stage"; return 1; }
-    backup_file "$_xia_target" || { rm -f "$_xia_stage"; return 1; }
+    _xia_init=$(xmenu_ipset_init "$_xia_ver") || { rm -f "$_xia_stage"; return 1; }
+    _xia_backup=''
+    if [ -f "$_xia_target" ]; then
+        backup_file "$_xia_target" || { rm -f "$_xia_stage"; return 1; }
+        _xia_backup=$_dest
+    fi
     mv -f "$_xia_stage" "$_xia_target" || { rm -f "$_xia_stage"; return 1; }
+    if ! xmenu_ipset_restart_service "$_xia_init"; then
+        if { [ -n "$_xia_backup" ] && cp -p "$_xia_backup" "$_xia_stage" && mv -f "$_xia_stage" "$_xia_target"; } ||
+           { [ -z "$_xia_backup" ] && rm -f "$_xia_target"; }; then
+            say 'Прежний IPSet восстановлен.'
+            xmenu_ipset_restart_service "$_xia_init" || say 'Сервис не удалось запустить с прежним IPSet.'
+        else
+            rm -f "$_xia_stage"
+            say "Не удалось восстановить IPSet. Бэкап: $_xia_backup"
+        fi
+        return 1
+    fi
     say "${GREEN}Список записан: $_xia_target${RESET}"
-    _xia_init=$(xmenu_ipset_init "$_xia_ver") || return 1
-    xmenu_ipset_restart_service "$_xia_init" || { say "${RED}Список обновлён, но сервис не перезапустился.${RESET}"; return 1; }
     return 0
 }
 
