@@ -1140,20 +1140,32 @@ ensure_geoipset_cron() {
         say "${RED}Не найден crontab: не удалось назначить обновление GeoIP/GeoIPSet на 04:30.${RESET}"
         return 1
     fi
-    if [ ! -x /opt/sbin/xkeen ]; then
-        say "${RED}Не найден /opt/sbin/xkeen; расписание GeoIPSet не создано.${RESET}"
+    if ! _gip_cmd=$(xmenu_xkeen_command); then
+        say "${RED}Не найден XKeen; расписание GeoIPSet не создано.${RESET}"
         return 1
     fi
+    case "$_gip_cmd" in /*) : ;; *) return 1 ;; esac
+    case "$_gip_cmd" in *[!A-Za-z0-9_./-]*) return 1 ;; esac
     mkdir -p "$ROOT_DIR" /opt/var/log || return 1
     _GIP_CRON_CURRENT="$ROOT_DIR/crontab-geoipset-current.$$"
     _GIP_CRON_NEXT="$ROOT_DIR/crontab-geoipset-next.$$"
-    crontab -l > "$_GIP_CRON_CURRENT" 2>/dev/null || : > "$_GIP_CRON_CURRENT"
+    if ! LC_ALL=C crontab -l > "$_GIP_CRON_CURRENT" 2>"$_GIP_CRON_NEXT"; then
+        if ! grep -Eqi "^(crontab: )?no crontab for [[:alnum:]_.-]+$" "$_GIP_CRON_NEXT"; then
+            rm -f "$_GIP_CRON_CURRENT" "$_GIP_CRON_NEXT"
+            say "Не удалось прочитать crontab. Расписание сохранено без изменений."
+            return 1
+        fi
+        : > "$_GIP_CRON_CURRENT" || return 1
+    fi
     # Replace only the entry managed by Xmenu. Preserve unrelated crontab lines.
-    grep -Fv 'XMENU_GEOIPSET_DAILY_0430' "$_GIP_CRON_CURRENT" > "$_GIP_CRON_NEXT" || :
-    if grep -Fv 'XMENU_GEOIPSET_DAILY_0430' "$_GIP_CRON_CURRENT" | grep -Fq '/opt/sbin/xkeen -ug'; then
+    awk '!/# XMENU_GEOIPSET_DAILY_0430[[:space:]]*$/' "$_GIP_CRON_CURRENT" > "$_GIP_CRON_NEXT" || {
+        rm -f "$_GIP_CRON_CURRENT" "$_GIP_CRON_NEXT"
+        return 1
+    }
+    if grep -Fv 'XMENU_GEOIPSET_DAILY_0430' "$_GIP_CRON_CURRENT" | grep -Fq -- "$_gip_cmd -ug"; then
         say "${YELLOW}Найдена другая задача xkeen -ug без метки Xmenu; она сохранена. Проверь crontab на дублирующее расписание GeoIP/GeoIPSet.${RESET}"
     fi
-    printf '%s\n' '30 4 * * * /opt/sbin/xkeen -ug >> /opt/var/log/xkeen-geoipset-update.log 2>&1 # XMENU_GEOIPSET_DAILY_0430' >> "$_GIP_CRON_NEXT" || {
+    printf '30 4 * * * %s -ug >> /opt/var/log/xkeen-geoipset-update.log 2>&1 # XMENU_GEOIPSET_DAILY_0430\n' "$_gip_cmd" >> "$_GIP_CRON_NEXT" || {
         rm -f "$_GIP_CRON_CURRENT" "$_GIP_CRON_NEXT"
         return 1
     }
@@ -1172,7 +1184,7 @@ install_xkeen_auto() {
     ensure_base || return 1
     require_space 120000 || return 1
 
-    if [ ! -x /opt/sbin/xkeen ]; then
+    if ! xmenu_xkeen_is_installed; then
         install_xkeen_stable_binary || return 1
     else
         _channel=$(xkeen_channel)
