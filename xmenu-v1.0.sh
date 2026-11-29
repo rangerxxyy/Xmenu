@@ -10168,6 +10168,7 @@ xmenu_main_menu_item() {
         fi
         printf '%b' "$RESET"
     elif ! xmenu_main_item_hidden "$1"; then
+        _XMENU_MAIN_ACTIONS="${_XMENU_MAIN_ACTIONS:-} $1"
         shift
         _XMENU_MAIN_VISIBLE_NUMBER=$((_XMENU_MAIN_VISIBLE_NUMBER + 1))
         menu_item "$_XMENU_MAIN_VISIBLE_NUMBER" "$@"
@@ -10181,23 +10182,13 @@ xmenu_main_resolve_choice() {
     while [ "${_xmrc_requested#0}" != "$_xmrc_requested" ]; do _xmrc_requested=${_xmrc_requested#0}; done
     [ -n "$_xmrc_requested" ] || _xmrc_requested=0
     if [ "$_xmrc_requested" = 0 ]; then printf '0'; return 0; fi
-    _xmrc_slot=1
     _xmrc_visible=0
-    while [ "$_xmrc_slot" -le 23 ]; do
-        _xmrc_action=$_xmrc_slot
-        if xmenu_xkeen_is_installed; then
-            if [ "$_xmrc_slot" -eq 13 ]; then _xmrc_action=23
-            elif [ "$_xmrc_slot" -gt 13 ]; then _xmrc_action=$((_xmrc_slot - 1))
-            fi
+    for _xmrc_action in ${_XMENU_MAIN_ACTIONS:-}; do
+        _xmrc_visible=$((_xmrc_visible + 1))
+        if [ "$_xmrc_visible" = "$_xmrc_requested" ]; then
+            printf '%s' "$_xmrc_action"
+            return 0
         fi
-        if xmenu_main_item_available "$_xmrc_action" && ! xmenu_main_item_hidden "$_xmrc_action"; then
-            _xmrc_visible=$((_xmrc_visible + 1))
-            if [ "$_xmrc_visible" = "$_xmrc_requested" ]; then
-                printf '%s' "$_xmrc_action"
-                return 0
-            fi
-        fi
-        _xmrc_slot=$((_xmrc_slot + 1))
     done
     return 1
 }
@@ -10293,6 +10284,7 @@ xmenu_editor_menu() (
 xmenu_render_main_items() {
     _lang=$(get_ui_lang)
     _XMENU_MAIN_VISIBLE_NUMBER=0
+    _XMENU_MAIN_ACTIONS=""
     if [ "$_lang" = en ]; then
         if xmenu_main_group_visible 1 7; then
         say "${PURPLE}[::]  Install / update:${RESET}"

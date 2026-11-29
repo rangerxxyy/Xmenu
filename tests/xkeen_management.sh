@@ -67,8 +67,42 @@ XMENU_DISCORD_CONF="$test_dir/discord/fullsession.conf"
 XMENU_XKEEN_EXCLUDE="$test_dir/discord/port_exclude.lst"
 export XMENU_DISCORD_CONF XMENU_XKEEN_EXCLUDE
 confirm() { return 0; }
-pidof() { return 1; }
+LOCK_DIR="$test_dir/operation.lock"
+BACKUP_DIR="$test_dir/backups"
+pidof() { [ "$1" = mihomo ]; }
+mkdir -p "$(dirname "$XMENU_XKEEN_EXCLUDE")"
+printf %s "1234" > "$XMENU_XKEEN_EXCLUDE"
 xmenu_discord_xkeen_exclude || fail 'Discord exclusion rejected a PATH-resolved XKeen executable'
 grep -Fxq '19294:19344' "$XMENU_XKEEN_EXCLUDE" || fail 'Discord port range was not added for alternate XKeen layout'
+
+grep -Fxq '1234' "$XMENU_XKEEN_EXCLUDE" || fail 'existing final line was joined to the new range'
+grep -Fxq -- '-restart' "$XKEEN_CALL_LOG" || fail 'running Mihomo did not offer restart'
+
+
+# Resolve numbers against the frame, even if XKeen disappears before input.
+XMENU_HIDDEN_ITEMS=''
+xmenu_xkeen_is_installed() { return 0; }
+xmenu_render_main_items > "$rendered"
+xmenu_xkeen_is_installed() { return 1; }
+test "$(xmenu_main_resolve_choice 13)" = 23 || fail 'menu dispatch changed after render'
+
+# A failed read must never replace the existing crontab.
+crontab() {
+    if [ "$1" = -l ]; then printf '%s\n' 'permission denied' >&2; return 1; fi
+    touch "$test_dir/cron-written"
+}
+if ensure_geoipset_cron; then fail 'failed crontab read was treated as an empty crontab'; fi
+test ! -e "$test_dir/cron-written" || fail 'unreadable crontab was overwritten'
+
+# Legacy copies next to opkg.conf are selectable and remain available.
+XMENU_OPKG_CONFIG_DIR="$test_dir/opkg"
+XMENU_OPKG_BACKUP_DIR="$test_dir/opkg-backups"
+mkdir -p "$XMENU_OPKG_CONFIG_DIR" "$XMENU_OPKG_BACKUP_DIR"
+printf '%s\n' current > "$XMENU_OPKG_CONFIG_DIR/opkg.conf"
+printf '%s\n' older > "$XMENU_OPKG_CONFIG_DIR/opkg.conf.bak-old"
+_read_or_eof() { _read_value=1; }
+xmenu_opkg_restore_config_locked || fail 'legacy OPKG backup could not be restored'
+grep -Fxq older "$XMENU_OPKG_CONFIG_DIR/opkg.conf" || fail 'wrong OPKG backup restored'
+grep -Fxq current "$XMENU_OPKG_BACKUP_DIR"/opkg.conf.*.bak || fail 'previous OPKG config not backed up'
 
 printf 'PASS: XKeen channel detection and command resolution\n'
