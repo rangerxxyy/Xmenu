@@ -6561,7 +6561,8 @@ def main():
     parts = args.target.split()
     ip = public_target(parts[0] if parts else '')
     address = ipaddress.ip_address(ip)
-    ports = list(dict.fromkeys(int(v) for v in (args.ports.replace(',', ' ').split() if args.ports else parts[1:] or DEFAULT_PORTS)))
+    explicit_ports = args.ports.replace(',', ' ').split() if args.ports else parts[1:]
+    ports = list(dict.fromkeys(int(v) for v in (explicit_ports or DEFAULT_PORTS)))
     if not 1 <= len(ports) <= 16 or any(not 1 <= p <= 65535 for p in ports) or not 1 <= args.hops <= 15 or not 20 <= args.timeout <= 180:
         raise ValueError('Нужно 1–16 портов 1–65535; hops 1–15; timeout 20–180 секунд')
     args.sni = args.sni.strip().rstrip('.').lower()
@@ -6630,7 +6631,7 @@ def main():
             run_stage(report, '3/6 · Дополнительные порты, UDP и MTU', jobs, quiet)
             jobs = []
             if not private and END_TIME - time.monotonic() > .1:
-                candidates = sorted(report['tcp'], key=lambda p: {'TIMEOUT': 0, 'PROHIBITED': 0, 'OPEN': 1, 'REFUSED': 2}.get(report['tcp'][p]['status'], 3))
+                candidates = sorted(primary if explicit_ports else selected_ports, key=lambda p: {'TIMEOUT': 0, 'PROHIBITED': 0, 'OPEN': 1, 'REFUSED': 2}.get(report['tcp'][p]['status'], 3))
                 compare = comparison_ports(candidates)
                 report['settings']['external_tcp_ports'] = compare
                 jobs.append((('external', None), external, (ip, compare)))
