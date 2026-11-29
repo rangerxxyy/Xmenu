@@ -6228,7 +6228,8 @@ def classify(report):
             result['limitations'].append('Порты без ответа: ' + ', '.join(map(str, filtered)) + '. Сервис может отсутствовать; источник фильтрации не установлен.')
         tls = [value for values in report.get('tls', {}).values() for value in values.values()]
         if tls and all(v['status'] == 'PROTOCOL_FAILURE' for v in tls):
-            result['suspected_cause'] = 'PROTOCOL_FAILURE'
+            if result['suspected_cause'] == 'NONE':
+                result['suspected_cause'] = 'PROTOCOL_FAILURE'
             result['limitations'].append('TLS без SNI не прошёл: возможны требования виртуального хоста, версия TLS или протокольное ограничение; DPI не подтверждён.')
         return result
     if refused:
