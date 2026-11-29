@@ -723,7 +723,7 @@ class AdvancedTests(unittest.TestCase):
         self.assertEqual({engine.width(line) for line in lines}, {74})
         self.assertIn('…', lines[3])
 
-    def test_default_always_checks_external_443_22_even_when_tcp_open(self):
+    def test_external_checks_default_and_explicit_ports_even_when_tcp_open(self):
         selected = []
         def stage(report, title, jobs, quiet=False):
             for (key, index), function, args in jobs:
@@ -735,7 +735,7 @@ class AdvancedTests(unittest.TestCase):
         with mock.patch.object(sys, 'argv', ['engine', '1.1.1.1', '--json', '--ports', '8080']), mock.patch.dict(os.environ, {'XMENU_SERVER_EXTERNAL': '0'}), mock.patch.object(engine, 'detect_path', return_value=path), mock.patch.object(engine, 'inspect_route', return_value={'status': 'OK', 'ok': True}), mock.patch.object(engine, 'run_stage', side_effect=stage), contextlib.redirect_stdout(io.StringIO()) as output:
             self.assertEqual(engine.main(), 0)
         report = json.loads(output.getvalue())
-        self.assertEqual(selected, [(443, 22)])
+        self.assertEqual(selected, [(443, 22, 8080)])
         self.assertTrue(report['settings']['external_allowed'])
         self.assertTrue({'443', '22'}.issubset(report['tcp']))
 
