@@ -9294,6 +9294,7 @@ xmenu_dns_add_menu() {
     fi
     say '  0) Назад'
     _read_or_eof 'Номера серверов через запятую: ' || return 1
+    case "$_read_value" in ''|0) return 0 ;; esac
     _xdadd_choices=$(printf '%s' "$_read_value" | tr ',' ' ')
     if ! printf '%s\n' "$_xdadd_choices" | LC_ALL=C grep -Eq '^[0-9 ]*$'; then say 'Неверный список номеров.'; return 1; fi
     _read_or_eof 'Привязать серверы к домену (Enter — общие): ' || return 1
