@@ -11199,7 +11199,8 @@ install_xmenu_command() {
     [ -f "$_ix_source" ] && [ -r "$_ix_source" ] || return 0
     if [ -f "$_ix_target" ] && command -v cmp >/dev/null 2>&1 &&
        cmp -s "$_ix_source" "$_ix_target"; then
-        return 0
+        [ -x "$_ix_target" ] || chmod 700 "$_ix_target"
+        return $?
     fi
     mkdir -p /opt/bin || {
         say "${RED}Не удалось создать /opt/bin; установи скрипт вручную в /opt/bin/xmenu.${RESET}"
