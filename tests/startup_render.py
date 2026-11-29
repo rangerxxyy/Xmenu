@@ -39,6 +39,7 @@ def check_startup(order, rows, columns):
             'mkdir -p "$BACKUP_DIR"; printf "1.4.4" > "$ROOT_DIR/version"\n'
             'configure_locale() { :; }; require_root() { :; }; require_opkg() { :; }\n'
             'migrate_legacy_xmenu_data() { :; }; install_xmenu_command() { :; }; ensure_dirs() { :; }\n'
+            'xmenu_xkeen_is_installed() { return 1; }\n'
             'get_router() { printf "Hopper (NC-3811)|5.1.7"; }; get_arch() { printf aarch64; }\n'
             'xmenu_cached_remote_version() { cat "$ROOT_DIR/version"; }\n'
             'xmenu_update_cache_is_fresh() { test "$(cat "$ROOT_DIR/version")" = 9.9.9; }\n'

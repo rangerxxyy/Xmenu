@@ -303,6 +303,7 @@ _XMENU_ARCH_CACHE=aarch64
 CYAN=$(printf '\033[36m')
 RESET=$(printf '\033[0m')
 xmenu_cached_remote_version() { printf '9.9.9'; }
+xmenu_xkeen_is_installed() { return 1; }
 render_component_statuses() {
     say 'Установленные компоненты:'
     component_table_header
@@ -334,6 +335,13 @@ LC_ALL=C awk '/Xmenu ◆ v1.4.8/ {
 } title_line && NR == title_line + 1 && $0 !~ /^=+$/ {exit 1}
   title_line && NR == title_line + 2 && $0 !~ /Модель:/ {exit 1}
 END {if (!found || !title_line) exit 1}' "$test_dir/plain-menu.txt" || fail 'title header must have 12-space indent followed by divider and model'
+
+# When XKeen is installed, its visible menu entry takes slot 13 and later
+# actions shift by one; keep this independent of the router running the suite.
+xmenu_xkeen_is_installed() { return 0; }
+render_menu > "$test_dir/xkeen-menu.txt"
+grep -q '13\. .*Управление XKeen' "$test_dir/xkeen-menu.txt" || fail 'XKeen entry was not inserted at visible menu number 13'
+grep -q '23\. .*Настройки OPKG' "$test_dir/xkeen-menu.txt" || fail 'menu actions did not shift when XKeen is installed'
 
 # S opens the service submenu, while U remains available in the prompt.
 (

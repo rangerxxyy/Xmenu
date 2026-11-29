@@ -7,6 +7,7 @@ sed '/^main "\$@"$/d' "$repo/xmenu-v1.0.sh" > "$tmp/library.sh"
 . "$tmp/library.sh"
 ROOT_DIR="$tmp/data"
 get_ui_lang() { printf ru; }
+xmenu_xkeen_is_installed() { return 1; }
 get_router() { printf 'Hopper (KN-3811)|KeeneticOS 5.2'; }
 get_arch() { printf aarch64; }
 render_component_statuses() { printf 'components\n'; }

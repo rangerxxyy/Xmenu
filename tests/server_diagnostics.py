@@ -30,6 +30,15 @@ sys.modules[engine.__name__] = engine
 exec(compile(code, '<server diagnostics>', 'exec'), engine.__dict__)
 
 
+def ipv6_loopback_available():
+    try:
+        with socket.socket(socket.AF_INET6, socket.SOCK_DGRAM) as probe:
+            probe.bind(('::1', 0))
+        return True
+    except OSError:
+        return False
+
+
 class ApiTests(unittest.TestCase):
     def test_api_lookup_does_not_apply_vps_probe_bypass_route(self):
         sock = mock.Mock()
@@ -413,16 +422,25 @@ class LocalNetworkTests(unittest.TestCase):
             server.shutdown()
             server.server_close()
 
-    def test_echo_ipv4_and_ipv6(self):
-        for ip in ('127.0.0.1', '::1'):
-            self.assertEqual(engine.echo(ip, count=1)['received'], 1)
+    def test_echo_ipv4(self):
+        self.assertEqual(engine.echo('127.0.0.1', count=1)['received'], 1)
 
-    def test_all_traces_ipv4_ipv6(self):
-        for ip in ('127.0.0.1', '::1'):
-            for mode in ('ICMP', 'UDP', 'TCP'):
-                with self.subTest(ip=ip, mode=mode):
-                    value = engine.trace(ip, mode, 2, 9, 1)
-                    self.assertTrue(value['reached'], value)
+    @unittest.skipUnless(ipv6_loopback_available(), 'IPv6 loopback is disabled on this device')
+    def test_echo_ipv6(self):
+        self.assertEqual(engine.echo('::1', count=1)['received'], 1)
+
+    def test_all_traces_ipv4(self):
+        for mode in ('ICMP', 'UDP', 'TCP'):
+            with self.subTest(mode=mode):
+                value = engine.trace('127.0.0.1', mode, 2, 9, 1)
+                self.assertTrue(value['reached'], value)
+
+    @unittest.skipUnless(ipv6_loopback_available(), 'IPv6 loopback is disabled on this device')
+    def test_all_traces_ipv6(self):
+        for mode in ('ICMP', 'UDP', 'TCP'):
+            with self.subTest(mode=mode):
+                value = engine.trace('::1', mode, 2, 9, 1)
+                self.assertTrue(value['reached'], value)
 
     def test_big_df_echo(self):
         self.assertEqual(engine.echo('127.0.0.1', 1472, 1, True)['received'], 1)
