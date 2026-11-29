@@ -10427,7 +10427,7 @@ xmenu_manage_xkeen_menu() {
                 fi
                 _xkm_rc=$?
                 release_operation_lock
-                trap - 0
+                trap 'cleanup final' 0
                 [ "$_xkm_rc" -eq 0 ] || say "${RED}Переключение канала XKeen завершилось с кодом $_xkm_rc.${RESET}"
                 pause
                 ;;
@@ -10443,7 +10443,7 @@ xmenu_manage_xkeen_menu() {
                 _xkm_rc=$?
                 invalidate_component_status_cache
                 release_operation_lock
-                trap - 0
+                trap 'cleanup final' 0
                 [ "$_xkm_rc" -eq 0 ] || say "${RED}Обновление XKeen завершилось с кодом $_xkm_rc.${RESET}"
                 pause
                 ;;
