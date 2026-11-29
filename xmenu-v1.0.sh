@@ -10550,16 +10550,16 @@ remove_nfui_component() {
 }
 
 remove_dpi_detector_component() {
-    [ -x /opt/bin/dpi-detector ] || { say 'DPI Detector не найден.'; return 0; }
-    confirm 'Удалить бинарный файл DPI Detector и его init-скрипт? Конфигурации и журналы будут сохранены.' || { say 'Удаление отменено.'; return 1; }
+    confirm 'Удалить бинарный файл DPI Detector и его init-скрипт? Конфигурации и журналы будут сохранены.' || { say "Удаление отменено."; return 1; }
     for _rdp_init in /opt/etc/init.d/S99dpi-detector /opt/etc/init.d/S99dpi_detector; do
-        [ -x "$_rdp_init" ] || continue
-        "$_rdp_init" stop >/dev/null 2>&1 || :
-        rm -f "$_rdp_init"
+        [ ! -x "$_rdp_init" ] || "$_rdp_init" stop || { say "Не удалось остановить DPI Detector ($_rdp_init)."; return 1; }
     done
-    rm -f /opt/bin/dpi-detector
-    rm -f "$ROOT_DIR/dpi-detector-version" "$ROOT_DIR/dpi-detector-native-incompatible" "$ROOT_DIR/dpi-detector-python-mode"
-    say 'Бинарный файл DPI Detector удалён; конфигурации/журналы сохранены.'
+    rm -f /opt/etc/init.d/S99dpi-detector /opt/etc/init.d/S99dpi_detector /opt/bin/dpi-detector \
+        "$ROOT_DIR/dpi-detector-version" "$ROOT_DIR/dpi-detector-native-incompatible" "$ROOT_DIR/dpi-detector-python-mode" || {
+        say "Не удалось удалить все файлы DPI Detector."
+        return 1
+    }
+    say "DPI Detector удалён. Конфигурации и журналы сохранены."
 }
 
 remove_xkeen_ui_zxc() {
