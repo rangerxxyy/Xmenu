@@ -3654,7 +3654,7 @@ def curl_library():
             try:
                 library = ctypes.CDLL(ctypes.util.find_library('curl') or 'libcurl.so.4')
             except OSError as exc:
-                raise ProbeError('NO LIBCURL') from exc
+                raise OSError('Нужен libcurl: opkg install curl libcurl ca-bundle') from exc
         library.curl_global_init.argtypes = [ctypes.c_long]
         library.curl_global_init.restype = ctypes.c_int
         if library.curl_global_init(3):
@@ -3676,7 +3676,10 @@ def curl_library():
 
 class DohSession:
     def __init__(self, server, timeout):
-        self.lib = curl_library()
+        try:
+            self.lib = curl_library()
+        except OSError as exc:
+            raise ProbeError("NO LIBCURL") from exc
         self.handle = self.lib.curl_easy_init()
         self.headers = None
         self.resolve = None
