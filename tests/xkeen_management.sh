@@ -55,4 +55,20 @@ confirm() { return 0; }
 remove_xkeen_component || fail 'full XKeen removal rejected a PATH-resolved executable'
 grep -Fxq -- '-remove' "$XKEEN_CALL_LOG" || fail 'full XKeen removal did not call xkeen -remove'
 
+# Core removal and Discord helpers must use the shared resolver too, including
+# alternate Entware layouts where xkeen lives in /opt/bin or on PATH.
+is_installed() { return 1; }
+remove_xkeen_core xray || fail 'Xray removal did not use a PATH-resolved XKeen executable'
+grep -Fxq -- '-dx' "$XKEEN_CALL_LOG" || fail 'Xray removal did not call xkeen -dx'
+remove_xkeen_core mihomo || fail 'Mihomo removal did not use a PATH-resolved XKeen executable'
+grep -Fxq -- '-dm' "$XKEEN_CALL_LOG" || fail 'Mihomo removal did not call xkeen -dm'
+
+XMENU_DISCORD_CONF="$test_dir/discord/fullsession.conf"
+XMENU_XKEEN_EXCLUDE="$test_dir/discord/port_exclude.lst"
+export XMENU_DISCORD_CONF XMENU_XKEEN_EXCLUDE
+confirm() { return 0; }
+pidof() { return 1; }
+xmenu_discord_xkeen_exclude || fail 'Discord exclusion rejected a PATH-resolved XKeen executable'
+grep -Fxq '19294:19344' "$XMENU_XKEEN_EXCLUDE" || fail 'Discord port range was not added for alternate XKeen layout'
+
 printf 'PASS: XKeen channel detection and command resolution\n'

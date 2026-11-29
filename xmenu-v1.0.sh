@@ -8870,7 +8870,7 @@ xmenu_discord_status() {
     _xds_ppe=$(printf '%s\n' "$_xds_save" | grep -E -- '-A xmenu_discord_fwd .* -j PPE' | wc -l | tr -d ' ')
     say "Правила полной UDP-сессии: NFQUEUE=$_xds_post, PPE=$_xds_ppe."
     xmenu_discord_ppe_available && say 'PPE: доступно.' || say 'PPE: недоступно; NFQUEUE продолжает работать.'
-    if [ -x /opt/sbin/xkeen ]; then
+    if xmenu_xkeen_is_installed; then
         _xds_exclude=${XMENU_XKEEN_EXCLUDE:-/opt/etc/xkeen/port_exclude.lst}
         if grep -q '19294:19344' "$_xds_exclude" 2>/dev/null && grep -q '50000:50100' "$_xds_exclude" 2>/dev/null; then
             say 'XKeen: Discord-порты исключены.'
@@ -8882,7 +8882,7 @@ xmenu_discord_status() {
 
 xmenu_discord_xkeen_exclude() {
     _xdx_file=${XMENU_XKEEN_EXCLUDE:-/opt/etc/xkeen/port_exclude.lst}
-    [ -x /opt/sbin/xkeen ] || { say 'XKeen не найден.'; return 1; }
+    _xdx_cmd=$(xmenu_xkeen_command) || { say 'XKeen не найден.'; return 1; }
     _xdx_dir=$(dirname "$_xdx_file")
     mkdir -p "$_xdx_dir" || return 1
     if [ -f "$_xdx_file" ]; then
@@ -8896,7 +8896,7 @@ xmenu_discord_xkeen_exclude() {
     grep -Fxq '50000:50100' "$_xdx_file" || printf '%s\n' '50000:50100' >> "$_xdx_file"
     say "Discord-порты добавлены в $_xdx_file."
     if pidof xray >/dev/null 2>&1 && confirm 'Перезапустить XKeen сейчас?'; then
-        /opt/sbin/xkeen -restart >/dev/null 2>&1 && say 'XKeen перезапускается.'
+        "$_xdx_cmd" -restart >/dev/null 2>&1 && say 'XKeen перезапускается.'
     fi
 }
 
@@ -8909,7 +8909,7 @@ xmenu_discord_menu() {
             menu_item 1 'Status / diagnostics'
             menu_item 2 'Enable fix'
             menu_item 3 'Disable fix'
-            [ -x /opt/sbin/xkeen ] && menu_item 4 'XKeen: exclude Discord ports'
+            xmenu_xkeen_is_installed && menu_item 4 'XKeen: exclude Discord ports'
             menu_item 0 'Back'
             _xdm_prompt='[?] Select an option: '
         else
@@ -8917,7 +8917,7 @@ xmenu_discord_menu() {
             menu_item 1 'Статус / диагностика'
             menu_item 2 'Включить фикс'
             menu_item 3 'Выключить фикс'
-            [ -x /opt/sbin/xkeen ] && menu_item 4 'XKeen: исключить порты Discord'
+            xmenu_xkeen_is_installed && menu_item 4 'XKeen: исключить порты Discord'
             menu_item 0 'Назад'
             _xdm_prompt='[?] Выбери пункт: '
         fi
@@ -10444,20 +10444,21 @@ remove_xkeen_component() {
 
 remove_xkeen_core() {
     _rxc_core=${1:-}
+    _rxc_cmd=$(xmenu_xkeen_command 2>/dev/null || :)
     case "$_rxc_core" in xray|mihomo) : ;; *) say 'Неизвестное ядро.'; return 2 ;; esac
     if is_installed "$_rxc_core"; then
         confirm "Удалить пакет $_rxc_core? Пользовательские конфиги будут сохранены." || { say 'Удаление отменено.'; return 1; }
         opkg remove "$_rxc_core"
         return $?
     fi
-    if [ "$_rxc_core" = xray ] && [ -x /opt/sbin/xkeen ]; then
+    if [ "$_rxc_core" = xray ] && [ -n "$_rxc_cmd" ]; then
         confirm 'Удалить Xray штатной командой xkeen -dx? Конфиги Xray могут быть затронуты самой XKeen.' || { say 'Удаление отменено.'; return 1; }
-        /opt/sbin/xkeen -dx
+        "$_rxc_cmd" -dx
         return $?
     fi
-    if [ "$_rxc_core" = mihomo ] && [ -x /opt/sbin/xkeen ]; then
+    if [ "$_rxc_core" = mihomo ] && [ -n "$_rxc_cmd" ]; then
         confirm 'Удалить Mihomo штатной командой xkeen -dm? Конфигурация Mihomo может быть удалена самой XKeen.' || { say 'Удаление отменено.'; return 1; }
-        /opt/sbin/xkeen -dm
+        "$_rxc_cmd" -dm
         return $?
     fi
     say "${YELLOW}$_rxc_core не является отдельным opkg-пакетом. Автоматическое удаление бинарника отключено, чтобы не повредить управление XKeen/конфиги.${RESET}"
