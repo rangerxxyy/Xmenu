@@ -48,7 +48,7 @@ SYNC_ALLOW_STRATEGY_UPDATE=1
 printf 'additional/Brutal-config.conf\n' > "$ROOT_DIR/active-strategy-nfqws2"
 update_blobs_for() { :; }
 update_lists_for() { :; }
-backup_file() { cp "$1" "$1.bak"; }
+backup_file() { _dest="$1.bak"; cp "$1" "$1.bak"; }
 apply_marked_active_strategy > "$tmp/applied" || fail 'marked apply failed'
 grep -q 'ISP_INTERFACE="eth9"' "$tmp/nfqws2.conf" || fail 'interface not preserved'
 grep -q -- '--lua-desync' "$tmp/nfqws2.conf" || fail 'nested marked strategy not applied'

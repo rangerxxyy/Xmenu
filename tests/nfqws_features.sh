@@ -138,7 +138,7 @@ printf 'NFQWS_ARGS_CUSTOM=""\nTCP_PORTS=443\nUDP_PORTS=443\n' > "$tmp/router/nfq
 cp "$tmp/router/nfqws2/nfqws2.conf" "$tmp/original-nfqws2.conf"
 XMENU_NFQWS2_CONF="$tmp/router/nfqws2/nfqws2.conf"
 XMENU_NFQWS2_INIT="$tmp/router/S51nfqws2"
-backup_file() { printf '%s\n' "$1" >> "$tmp/backups/calls"; [ ! -f "$1" ] || cp "$1" "$1.bak"; }
+backup_file() { _dest="$1.bak"; printf '%s\n' "$1" >> "$tmp/backups/calls"; [ ! -f "$1" ] || cp "$1" "$1.bak"; }
 xmenu_dot_doh_load_strategy() { printf '%s\n' called >> "$tmp/dot-doh-downloads"; return 1; }
 xmenu_dot_doh_restart_service() { printf '%s\n' "$1" >> "$tmp/dot-doh-restarts"; }
 unset -f xmenu_dot_doh_bypass_menu
