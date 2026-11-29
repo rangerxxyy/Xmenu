@@ -2533,6 +2533,7 @@ preserve_rkn_hostlist() {
 
 apply_marked_active_strategy() {
     STRATEGY_CHANGED=0
+    SYNC_STRATEGY_BACKUP=''
     # Never replace a custom config merely because an old strategy marker exists.
     if [ "${SYNC_ALLOW_STRATEGY_UPDATE:-0}" != 1 ]; then
         say "${YELLOW}Автоматическая подмена стратегии пропущена: активный конфиг до обновления не совпадал с сохранённой стратегией или маркер отсутствует; конфиг оставлен без изменений.${RESET}"
@@ -2578,6 +2579,7 @@ apply_marked_active_strategy() {
         return 1
     fi
     backup_file "$_conf" || { rm -f "$_tmpconf"; return 1; }
+    SYNC_STRATEGY_BACKUP=$_dest
     replace_shell_config "$_tmpconf" "$_conf" || { rm -f "$_tmpconf"; return 1; }
     rm -f "$_tmpconf"
     STRATEGY_CHANGED=1
@@ -2588,6 +2590,7 @@ sync_active_blobs() {
     # Decide whether the live config is an official selected strategy BEFORE the cache is refreshed.
     # If it differs, it is custom and the config must not be replaced by a menu strategy.
     SYNC_ALLOW_STRATEGY_UPDATE=0
+    _sync_restart_attempted=''
     _pre_active=$(active_conf 2>/dev/null || :)
     if [ -n "$_pre_active" ]; then
         _pre_conf=${_pre_active%%|*}
@@ -2621,10 +2624,21 @@ sync_active_blobs() {
     if [ "$_rc" -eq 0 ] && { [ "${STRATEGY_CHANGED:-0}" = 1 ] || [ "${BLOBS_CHANGED:-0}" = 1 ] || [ "${LISTS_CHANGED:-0}" = 1 ]; }; then
         case "$_conf" in */nfqws2.conf) _init=/opt/etc/init.d/S51nfqws2 ;; *) _init=/opt/etc/init.d/S51nfqws ;; esac
         if [ -x "$_init" ]; then
+            _sync_restart_attempted=1
             "$_init" restart || { say "${RED}Стратегия/blob/list обновлены, но перезапуск $_init завершился ошибкой.${RESET}"; _rc=1; }
         else
             say "${YELLOW}Стратегия/blob/list обновлены; init-скрипт NFQWS не найден для перезапуска.${RESET}"
             _rc=1
+        fi
+    fi
+    if [ "$_rc" -ne 0 ] && [ "${STRATEGY_CHANGED:-0}" = 1 ]; then
+        if replace_shell_config "$SYNC_STRATEGY_BACKUP" "$_conf"; then
+            say 'Прежний конфиг стратегии восстановлен.'
+            if [ -n "${_sync_restart_attempted:-}" ]; then
+                "$_init" restart || say 'Не удалось перезапустить NFQWS со старой конфигурацией.'
+            fi
+        else
+            say "Не удалось восстановить конфиг. Бэкап: $SYNC_STRATEGY_BACKUP"
         fi
     fi
     cleanup
