@@ -7668,7 +7668,7 @@ check_xmenu_update_now() {
         if [ "$_cxu_lang" = en ]; then
             say "${GREEN}Xmenu v$APP_VERSION is up to date. The updater can still apply changed code with the same version.${RESET}"
         else
-            say "${GREEN}Установлена актуальная версия Xmenu v$APP_VERSION. Пункт 22 также может применить изменённый код с тем же номером версии.${RESET}"
+            say "${GREEN}Установлена актуальная версия Xmenu v$APP_VERSION. Пункт «Обновить Xmenu» также может применить изменённый код с тем же номером версии.${RESET}"
         fi
     fi
     XMENU_MANUAL_UPDATE_CHECK=0
