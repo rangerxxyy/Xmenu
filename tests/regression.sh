@@ -132,7 +132,7 @@ xmenu_opkg_remove_backups() { printf 'remove-backups\n' > "$test_dir/dispatched"
 xmenu_opkg_backups_menu >/dev/null
 test "$(cat "$test_dir/dispatched")" = remove-backups || fail 'opkg.conf cleanup number wrong'
 unset -f xmenu_opkg_remove_backups
-eval "$(sed -n '/^xmenu_opkg_remove_backups() {/,/^}/p' "$source_file")"
+eval "$(sed -n '/^xmenu_opkg_remove_backups() (/,/^)/p' "$source_file")"
 mkdir -p "$test_dir/opkg-backups" "$test_dir/opkg-config"
 printf 'active\n' > "$test_dir/opkg-config/opkg.conf"
 printf 'backup\n' > "$test_dir/opkg-config/opkg.conf.old.bak"

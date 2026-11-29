@@ -99,10 +99,10 @@ XMENU_OPKG_CONFIG_DIR="$test_dir/opkg"
 XMENU_OPKG_BACKUP_DIR="$test_dir/opkg-backups"
 mkdir -p "$XMENU_OPKG_CONFIG_DIR" "$XMENU_OPKG_BACKUP_DIR"
 printf '%s\n' current > "$XMENU_OPKG_CONFIG_DIR/opkg.conf"
-printf '%s\n' older > "$XMENU_OPKG_CONFIG_DIR/opkg.conf.bak-old"
+printf '%s\n' 'src/gz older https://example.test/entware' > "$XMENU_OPKG_CONFIG_DIR/opkg.conf.bak-old"
 _read_or_eof() { _read_value=1; }
 xmenu_opkg_restore_config_locked || fail 'legacy OPKG backup could not be restored'
-grep -Fxq older "$XMENU_OPKG_CONFIG_DIR/opkg.conf" || fail 'wrong OPKG backup restored'
+grep -Fxq 'src/gz older https://example.test/entware' "$XMENU_OPKG_CONFIG_DIR/opkg.conf" || fail 'wrong OPKG backup restored'
 grep -Fxq current "$XMENU_OPKG_BACKUP_DIR"/opkg.conf.*.bak || fail 'previous OPKG config not backed up'
 
 printf 'PASS: XKeen channel detection and command resolution\n'

@@ -1418,6 +1418,7 @@ install_xkeen_ui_umarcheh001() {
     fi
     if [ "$_uirc" -ne 0 ]; then
         say "${RED}Установщик завершился с кодом $_uirc.${RESET}"
+        say "Откат возвращает каталог панели. Проверьте изменения служб и конфигурации, выполненные установщиком."
         rm -rf /opt/xkeen-ui
         if [ -n "$_uiold" ] && { [ -e /opt/xkeen-ui ] || [ -L /opt/xkeen-ui ] || ! mv "$_uiold" /opt/xkeen-ui; }; then
             say "Не удалось вернуть панель. Прежние файлы: $_uiold"
@@ -2986,6 +2987,7 @@ def diagnose(value, transport, dns, direct=False):
     current = original
     alternatives = []
     attempts = 0
+    untested_addresses = False
     final = None
     dns_fallback = False
     issue = None
@@ -3040,6 +3042,9 @@ def diagnose(value, transport, dns, direct=False):
                 for version in versions:
                     choices = [ip for ip in addresses if ipaddress.ip_address(ip).version == version][:2]
                     selected += choices
+                if len(selected) < len(addresses):
+                    untested_addresses = True
+                    print("DNS вернул адресов: %d. Проверяем до %d." % (len(addresses), len(selected)))
                 results = []
                 for ip in selected:
                     item = request(current, ip, transport, direct)
@@ -3090,7 +3095,7 @@ def diagnose(value, transport, dns, direct=False):
                 if hop < 5:
                     for candidate, alternate in reversed(redirects[1:]):
                         if alternate not in visited:
-                            alternatives.append((alternate, hop + 1, chain + [(candidate['http'], alternate)], set(visited), dns_fallback))
+                            alternatives.append((alternate, hop + 1, chain + [(candidate['http'], alternate)], set(visited), dns_fallback, current.startswith("https:") and alternate.startswith("http:")))
                 chain.append((final['http'], next_url))
                 if current.startswith('https:') and next_url.startswith('http:'):
                     print(transport.paint('Переход HTTPS → HTTP: следующий участок без шифрования.', '33'))
@@ -3102,7 +3107,9 @@ def diagnose(value, transport, dns, direct=False):
                 not issue and final and final["status"] == "OK" and 200 <= final["http"] < 300
             ):
                 break
-            current, start_hop, chain, visited, dns_fallback = alternatives.pop()
+            current, start_hop, chain, visited, dns_fallback, downgrade = alternatives.pop()
+            if downgrade:
+                print(transport.paint("Переход HTTPS → HTTP: следующий участок без шифрования.", "33"))
             final, issue = None, None
     finally:
         watchdog.cancel()
@@ -3113,9 +3120,13 @@ def diagnose(value, transport, dns, direct=False):
     print()
     confirmation = ' → '.join('HTTP ' + str(code) for code in [entry[0] for entry in chain] + ([final['http']] if final and not issue else []))
     if issue:
-        not_checked = issue.startswith('Проверка напрямую не выполнена') or (direct and not all_rows)
+        not_checked = untested_addresses or issue.startswith('Проверка напрямую не выполнена') or (direct and not all_rows)
         print(transport.paint('Проверка не выполнена' if not_checked else 'Сайт не открывается', '33;1' if not_checked else '31;1'))
         print(issue)
+        if untested_addresses:
+            print('Часть DNS-адресов не проверена. Доступность сайта не определена.')
+    elif final and final['status'] == 'OK' and 200 <= final['http'] < 300 and transport.CANCEL.is_set():
+        print(transport.paint("HTTP-ответ получен, но проверка не завершена — " + confirmation, "33;1"))
     elif final and final['status'] == 'OK' and 200 <= final['http'] < 300:
         if dns_fallback:
             print(transport.paint('Сайт открывается через резервный DNS — ' + confirmation, '33;1'))
@@ -8396,7 +8407,7 @@ xmenu_opkg_restore_config_locked() {
     set --
     for _orc_path in "$_orc_bank"/opkg.conf*.bak "$_orc_bank"/opkg.conf.bak* \
                      "$_orc_dir"/opkg.conf*.bak "$_orc_dir"/opkg.conf.bak*; do
-        [ -f "$_orc_path" ] && [ ! -L "$_orc_path" ] && [ -r "$_orc_path" ] || continue
+        [ -f "$_orc_path" ] && [ -s "$_orc_path" ] && [ ! -L "$_orc_path" ] && [ -r "$_orc_path" ] || continue
         case "${_orc_path##*/}" in opkg.conf.*.bak|opkg.conf.bak*|opkg.conf-*.bak|opkg.conf_*.bak) ;; *) continue ;; esac
         _orc_duplicate=0
         for _orc_seen do
@@ -8421,9 +8432,14 @@ xmenu_opkg_restore_config_locked() {
     [ -n "$_orc_selected" ] || { say 'Неверный номер копии.'; return 1; }
     say "Восстановить $_orc_selected? Текущая конфигурация тоже будет сохранена в резервную копию."
     confirm 'Восстановить резервную копию OPKG?' || { say 'Восстановление отменено.'; return 1; }
-    backup_file "$_orc_conf" "$_orc_bank" || return 1
     _orc_tmp=$(mktemp "$_orc_dir/.opkg.conf.restore.XXXXXX") || return 1
     cp -p "$_orc_selected" "$_orc_tmp" || { rm -f "$_orc_tmp"; return 1; }
+    if ! grep -Eq '^[[:space:]]*[^#[:space:]]' "$_orc_tmp"; then
+        rm -f "$_orc_tmp"
+        say "Копия opkg.conf пуста или содержит только комментарии."
+        return 1
+    fi
+    backup_file "$_orc_conf" "$_orc_bank" || { rm -f "$_orc_tmp"; return 1; }
     mv -f "$_orc_tmp" "$_orc_conf" || { rm -f "$_orc_tmp"; return 1; }
     say "${GREEN}Конфигурация OPKG восстановлена из бэкапа.${RESET}"
 }
@@ -8563,7 +8579,9 @@ xmenu_opkg_backups_menu() {
     done
 }
 
-xmenu_opkg_remove_backups() {
+xmenu_opkg_remove_backups() (
+    acquire_lock || return 1
+    trap 'release_operation_lock' 0
     _xorb_list="$ROOT_DIR/.opkg-backups-remove.$$"
     _xorb_config_dir=${XMENU_OPKG_CONFIG_DIR:-/opt/etc}
     _xorb_backup_dir=${XMENU_OPKG_BACKUP_DIR:-$BACKUP_DIR}
@@ -8611,7 +8629,7 @@ xmenu_opkg_remove_backups() {
     rm -f "$_xorb_list"
     say "Удалено копий opkg.conf: $_xorb_removed"
     [ "$_xorb_failed" -eq 0 ]
-}
+)
 change_ui_language() {
     _lang_now=$(get_ui_lang)
     if [ "$_lang_now" = en ]; then set_ui_lang ru; else set_ui_lang en; fi
@@ -8845,13 +8863,18 @@ xmenu_discord_rules_remove_chain() {
     while iptables -w -t mangle -C "$_xdrr_parent" -j "$_xdrr_chain" 2>/dev/null; do
         iptables -w -t mangle -D "$_xdrr_parent" -j "$_xdrr_chain" || return 1
     done
-    iptables -w -t mangle -F "$_xdrr_chain" 2>/dev/null || :
-    iptables -w -t mangle -X "$_xdrr_chain" 2>/dev/null || :
+    _xdrr_listing=$(iptables -w -t mangle -S) || return 1
+    printf "%s\n" "$_xdrr_listing" | grep -Fxq -- "-N $_xdrr_chain" || return 0
+    iptables -w -t mangle -F "$_xdrr_chain" && iptables -w -t mangle -X "$_xdrr_chain"
 }
 
 xmenu_discord_rules_remove() {
-    xmenu_discord_rules_remove_chain xmenu_discord_post POSTROUTING
-    xmenu_discord_rules_remove_chain xmenu_discord_fwd FORWARD
+    _xdrr_failed=0
+    xmenu_discord_rules_remove_chain xmenu_discord_post POSTROUTING || _xdrr_failed=1
+    xmenu_discord_rules_remove_chain xmenu_discord_fwd FORWARD || _xdrr_failed=1
+    xmenu_discord_rules_remove_chain xmenu_discord_post_new POSTROUTING || _xdrr_failed=1
+    xmenu_discord_rules_remove_chain xmenu_discord_fwd_new FORWARD || _xdrr_failed=1
+    return "$_xdrr_failed"
 }
 
 xmenu_discord_rules_apply() {
@@ -8889,7 +8912,7 @@ xmenu_discord_rules_apply() {
     xmenu_discord_chain_sync xmenu_discord_post POSTROUTING "$_xdra_post" || return 1
 }
 
-xmenu_discord_enable() {
+xmenu_discord_enable() (
     _xde_dir=${XMENU_DISCORD_DIR:-/opt/etc/nfqws2-fullsession}
     _xde_conf=${XMENU_DISCORD_CONF:-$_xde_dir/fullsession.conf}
     _xde_init=${XMENU_DISCORD_INIT:-/opt/etc/init.d/S52xmenu-discord-fullsession}
@@ -8897,16 +8920,23 @@ xmenu_discord_enable() {
     xmenu_discord_nfqws2_ready || { say 'Для Discord Fix сначала установи nfqws2.'; return 1; }
     mkdir -p "$_xde_dir" "$(dirname "$_xde_init")" "$(dirname "$_xde_hook")" || return 1
     _xde_ports=$(xmenu_discord_ports) || { say 'Недопустимый список Discord-портов.'; return 1; }
-    _xde_tmp="$_xde_conf.tmp.$$"
-    printf 'PORTS=%s\n' "$_xde_ports" > "$_xde_tmp" && mv "$_xde_tmp" "$_xde_conf" || return 1
+    acquire_lock || return 1
+    _xde_saved=""
+    trap '[ -z "$_xde_saved" ] || rm -rf "$_xde_saved"; release_operation_lock' 0
+    _xde_saved=$(mktemp -d) || return 1
+    for _xde_kind in conf hook init; do
+        case "$_xde_kind" in conf) _xde_path=$_xde_conf ;; hook) _xde_path=$_xde_hook ;; init) _xde_path=$_xde_init ;; esac
+        if [ -e "$_xde_path" ]; then cp -p "$_xde_path" "$_xde_saved/$_xde_kind.old" || return 1; fi
+    done
+    printf 'PORTS=%s\n' "$_xde_ports" > "$_xde_saved/conf" || return 1
     _xde_bin=${XMENU_BIN_PATH:-/opt/bin/xmenu}
-    cat > "$_xde_hook" <<EOF
+    cat > "$_xde_saved/hook" <<EOF || return 1
 #!/bin/sh
 [ "\$type" = iptables ] && [ "\$table" = mangle ] || exit 0
 [ -s $_xde_conf ] && $_xde_bin discord-fix-rules >/dev/null 2>&1
 exit 0
 EOF
-    cat > "$_xde_init" <<EOF
+    cat > "$_xde_saved/init" <<EOF || return 1
 #!/bin/sh
 case "\$1" in
   start|restart) $_xde_bin discord-fix-rules ;;
@@ -8915,23 +8945,44 @@ case "\$1" in
   *) echo "Usage: \$0 {start|stop|restart|status}"; exit 1 ;;
 esac
 EOF
-    chmod 700 "$_xde_hook" "$_xde_init" || return 1
-    xmenu_discord_rules_apply || {
-        xmenu_discord_rules_remove
-        rm -f "$_xde_hook" "$_xde_init" "$_xde_conf"
+    chmod 700 "$_xde_saved/hook" "$_xde_saved/init" || return 1
+    if ! { cp -p "$_xde_saved/conf" "$_xde_conf" &&
+           cp -p "$_xde_saved/hook" "$_xde_hook" &&
+           cp -p "$_xde_saved/init" "$_xde_init" && xmenu_discord_rules_apply; }; then
+        _xde_rollback=0
+        for _xde_kind in conf hook init; do
+            case "$_xde_kind" in conf) _xde_path=$_xde_conf ;; hook) _xde_path=$_xde_hook ;; init) _xde_path=$_xde_init ;; esac
+            if [ -f "$_xde_saved/$_xde_kind.old" ]; then
+                cp -p "$_xde_saved/$_xde_kind.old" "$_xde_path" || _xde_rollback=1
+            else
+                rm -f "$_xde_path" || _xde_rollback=1
+            fi
+        done
+        xmenu_discord_rules_remove || _xde_rollback=1
+        if [ -s "$_xde_saved/conf.old" ]; then xmenu_discord_rules_apply || _xde_rollback=1; fi
+        if [ "$_xde_rollback" = 1 ]; then
+            say "Не удалось полностью восстановить Discord Fix. Резервные файлы: $_xde_saved"
+            _xde_saved=""
+        fi
         return 1
-    }
+    fi
     say 'Discord Fix включён: UDP-сессии направляются в NFQWS2, правила восстановятся при загрузке.'
-}
+)
 
 xmenu_discord_disable() {
+    confirm 'Выключить Discord Fix и удалить его правила?' || { say 'Отменено.'; return 0; }
+    xmenu_discord_cleanup || { say "Не удалось полностью выключить Discord Fix."; return 1; }
+    say 'Discord Fix выключен; собственные правила, hook и init-файл удалены.'
+}
+
+xmenu_discord_cleanup() {
     _xdd_conf=${XMENU_DISCORD_CONF:-${XMENU_DISCORD_DIR:-/opt/etc/nfqws2-fullsession}/fullsession.conf}
     _xdd_init=${XMENU_DISCORD_INIT:-/opt/etc/init.d/S52xmenu-discord-fullsession}
     _xdd_hook=${XMENU_DISCORD_HOOK:-/opt/etc/ndm/netfilter.d/101-xmenu-discord-fullsession.sh}
-    confirm 'Выключить Discord Fix и удалить его правила?' || { say 'Отменено.'; return 0; }
-    xmenu_discord_rules_remove
+    if [ -e "$_xdd_conf" ] || [ -e "$_xdd_init" ] || [ -e "$_xdd_hook" ]; then
+        xmenu_discord_rules_remove || return 1
+    fi
     rm -f "$_xdd_hook" "$_xdd_init" "$_xdd_conf"
-    say 'Discord Fix выключен; собственные правила, hook и init-файл удалены.'
 }
 
 xmenu_discord_status() {
@@ -10497,10 +10548,10 @@ remove_dpi_detector_component() {
 
 remove_xkeen_ui_zxc() {
     confirm 'Удалить XKeen UI (zxc-rv), сохранив общие зависимости? Конфиг lighttpd будет убран только для этой панели.' || { say 'Удаление отменено.'; return 1; }
-    [ ! -x /opt/etc/init.d/S99xkeen-ui ] || /opt/etc/init.d/S99xkeen-ui stop >/dev/null 2>&1 || :
-    rm -f /opt/sbin/xkeen-ui /opt/etc/init.d/S99xkeen-ui /opt/etc/lighttpd/conf.d/90-xkeenui.conf
-    rm -rf /opt/share/www/XKeen-UI
-    if [ -x /opt/etc/init.d/S80lighttpd ]; then /opt/etc/init.d/S80lighttpd restart >/dev/null 2>&1 || :; fi
+    [ ! -x /opt/etc/init.d/S99xkeen-ui ] || /opt/etc/init.d/S99xkeen-ui stop || { say "Не удалось остановить XKeen UI."; return 1; }
+    rm -f /opt/sbin/xkeen-ui /opt/etc/init.d/S99xkeen-ui /opt/etc/lighttpd/conf.d/90-xkeenui.conf || { say "Не удалось удалить файлы XKeen UI."; return 1; }
+    rm -rf /opt/share/www/XKeen-UI || { say "Не удалось удалить каталог XKeen UI."; return 1; }
+    if [ -x /opt/etc/init.d/S80lighttpd ]; then /opt/etc/init.d/S80lighttpd restart || { say "Файлы панели удалены, но lighttpd не перезапустился."; return 1; }; fi
     say 'XKeen UI zxc-rv удалён; lighttpd и прочие зависимости оставлены.'
 }
 
@@ -10897,19 +10948,23 @@ remove_menu() {
         fi
     fi
 
+    xmenu_discord_cleanup || { say "Не удалось очистить Discord Fix. Удаление Xmenu остановлено."; return 1; }
+
     # Stop this session's status worker before removing the directory that holds its lock.
     stop_component_status_refresh
     xmenu_stop_update_check
     rm -f "$_c.next" "$_c"
-    rm -f /opt/bin/xmenu /opt/bin/xmenu.bak*
+    _remove_failed=0
+    rm -f /opt/bin/xmenu.bak* || _remove_failed=1
 
     if [ "$_remove_keep_backups" = 1 ]; then
         # Remove all Xmenu-owned entries except the backups directory itself.
         for _remove_path in "$ROOT_DIR"/* "$ROOT_DIR"/.[!.]* "$ROOT_DIR"/..?*; do
             [ -e "$_remove_path" ] || [ -L "$_remove_path" ] || continue
             [ "$_remove_path" = "$BACKUP_DIR" ] && continue
-            rm -rf "$_remove_path" 2>/dev/null || :
+            rm -rf "$_remove_path" || _remove_failed=1
         done
+        [ "$_remove_failed" = 0 ] && rm -f /opt/bin/xmenu || { say "Удаление Xmenu не завершено."; return 1; }
         if [ -d "$BACKUP_DIR" ]; then
             say "${GREEN}Xmenu удалён; резервные копии сохранены в $BACKUP_DIR. XKeen/nfqws2 сохранены.${RESET}"
         else
@@ -10917,7 +10972,10 @@ remove_menu() {
             say "${GREEN}Xmenu удалён. Каталог резервных копий не найден. XKeen/nfqws2 сохранены.${RESET}"
         fi
     else
-        rm -rf "$ROOT_DIR"
+        if [ "$_remove_failed" != 0 ] || ! rm -rf "$ROOT_DIR" || ! rm -f /opt/bin/xmenu; then
+            say "Удаление Xmenu не завершено."
+            return 1
+        fi
         say "${GREEN}Xmenu удалён вместе с конфигурацией и резервными копиями. XKeen/nfqws2 сохранены.${RESET}"
     fi
     XMENU_REMOVED=1
@@ -11130,6 +11188,17 @@ install_xmenu_command() {
         rm -f "$_ix_tmp"
         say "${RED}Проверка синтаксиса копии Xmenu не пройдена; установленная команда не изменена.${RESET}"
         return 1
+    fi
+    if [ -f "$_ix_target" ]; then
+        _ix_installed=$(xmenu_extract_version "$_ix_target")
+        _ix_candidate=$(xmenu_extract_version "$_ix_tmp")
+        if ! xmenu_valid_version "$_ix_candidate" || ! xmenu_valid_version "$_ix_installed" ||
+            version_is_older "$_ix_candidate" "$_ix_installed"; then
+            rm -f "$_ix_tmp"
+            say "Автоматическая замена Xmenu отменена: версия неизвестна или старее установленной."
+            return 1
+        fi
+        backup_file "$_ix_target" || { rm -f "$_ix_tmp"; return 1; }
     fi
     if ! chmod 700 "$_ix_tmp" || ! mv -f "$_ix_tmp" "$_ix_target"; then
         rm -f "$_ix_tmp"

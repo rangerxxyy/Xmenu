@@ -9,6 +9,7 @@ sed '/^main "\$@"$/d' "$source_file" > "$test_dir/library.sh"
 trap 'rm -rf "$test_dir"' 0
 fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 
+LOCK_DIR="$test_dir/operation.lock"
 XMENU_DISCORD_DIR="$test_dir/discord"
 XMENU_DISCORD_CONF="$XMENU_DISCORD_DIR/fullsession.conf"
 XMENU_DISCORD_INIT="$test_dir/init/S52xmenu-discord-fullsession"
@@ -46,6 +47,25 @@ test -x "$XMENU_DISCORD_HOOK" || fail 'Discord firewall hook was not installed'
 grep -q 'xmenu_discord' "$XMENU_TEST_LOG" || fail 'firewall rules did not use Xmenu-owned chains'
 grep -q 'NFQUEUE --queue-num 301' "$XMENU_TEST_LOG" || fail 'Discord packets did not use the effective nfqws2 queue from .run'
 grep -q ' -j PPE' "$XMENU_TEST_LOG" || fail 'PPE fastpath bypass rules were not added'
+
+cp "$XMENU_DISCORD_CONF" "$test_dir/previous-discord.conf"
+(
+    xmenu_discord_rules_apply() {
+        if [ ! -e "$test_dir/apply-failed" ]; then
+            touch "$test_dir/apply-failed"
+            return 1
+        fi
+        return 0
+    }
+    if xmenu_discord_enable >/dev/null; then fail 'failed apply reported success'; fi
+)
+cmp -s "$XMENU_DISCORD_CONF" "$test_dir/previous-discord.conf" || fail 'failed re-enable lost previous config'
+test -x "$XMENU_DISCORD_INIT" && test -x "$XMENU_DISCORD_HOOK" || fail 'failed re-enable lost boot files'
+(
+    xmenu_discord_rules_remove() { return 1; }
+    if xmenu_discord_disable >/dev/null; then fail 'failed cleanup reported success'; fi
+)
+test -s "$XMENU_DISCORD_CONF" || fail 'failed cleanup removed the config'
 
 xmenu_discord_enable >/dev/null || fail 'repeated Discord enable failed'
 printf 'POLICY_MARK="0x100/0xff00"\nPOLICY_EXCLUDE="1"\n' >> "$XMENU_NFQWS2_CONF.run"
