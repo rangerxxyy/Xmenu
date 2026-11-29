@@ -198,7 +198,8 @@ xmenu_run_version_probe() {
     _xrvp_limit=$1
     shift
     if command -v timeout >/dev/null 2>&1 ||
-       { command -v busybox >/dev/null 2>&1 && busybox timeout "$_xrvp_limit" true >/dev/null 2>&1; }; then
+       { command -v busybox >/dev/null 2>&1 && busybox timeout "$_xrvp_limit" true >/dev/null 2>&1; } ||
+        command -v python3 >/dev/null 2>&1; then
         xmenu_run_bounded "$_xrvp_limit" "$@"
     else
         "$@"
