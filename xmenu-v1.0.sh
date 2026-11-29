@@ -8994,6 +8994,9 @@ xmenu_discord_cleanup() {
     _xdd_hook=${XMENU_DISCORD_HOOK:-/opt/etc/ndm/netfilter.d/101-xmenu-discord-fullsession.sh}
     if [ -e "$_xdd_conf" ] || [ -e "$_xdd_init" ] || [ -e "$_xdd_hook" ]; then
         xmenu_discord_rules_remove || return 1
+    elif _xdd_rules=$(iptables -w -t mangle -S 2>/dev/null) &&
+         printf "%s\n" "$_xdd_rules" | grep -Eq '^-N xmenu_discord_(post|fwd)(_new)?$'; then
+        xmenu_discord_rules_remove || return 1
     fi
     rm -f "$_xdd_hook" "$_xdd_init" "$_xdd_conf"
 }
