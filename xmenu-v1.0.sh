@@ -3381,7 +3381,6 @@ xmenu_dns_diagnose() {
         say 'Нужен Python 3 с TLS: opkg install python3 python3-ssl'
         return 2
     }
-    command -v curl >/dev/null 2>&1 || { say 'Нужен curl: opkg install curl ca-bundle'; return 2; }
     python3 - "$@" <<'XMENU_DNS_ENGINE'
 import argparse
 import base64
@@ -3655,7 +3654,7 @@ def curl_library():
             try:
                 library = ctypes.CDLL(ctypes.util.find_library('curl') or 'libcurl.so.4')
             except OSError as exc:
-                raise OSError('Нужен libcurl: opkg install curl libcurl ca-bundle') from exc
+                raise ProbeError('NO LIBCURL') from exc
         library.curl_global_init.argtypes = [ctypes.c_long]
         library.curl_global_init.restype = ctypes.c_int
         if library.curl_global_init(3):
@@ -4437,7 +4436,6 @@ def main():
     if not 1 <= len(domains) <= 5 or not 0.2 <= args.timeout <= 10:
         raise ValueError('Нужно 1–5 доменов; timeout 0.2–10 секунд')
     context = ssl.create_default_context()
-    curl_library()
     invalid = 'xmenu-' + secrets.token_hex(8) + '.invalid'
     started = time.monotonic()
     if not args.json:
