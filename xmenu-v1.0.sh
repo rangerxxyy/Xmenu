@@ -5419,6 +5419,8 @@ def volume_probe(ip, port=443, sni=''):
         detail = (f'После {replies} ответов передано {sent} байт; TLS-соединение зависло' if status == 'VOLUME STALL'
                   else f'Тайм-аут на этапе {stage}; получено {replies} ответов, передано {sent} байт')
         return {'status': status, 'detail': detail, 'sent': sent, 'replies': replies, 'codes': codes}
+    except http.client.HTTPException as exc:
+        return {'status': 'VOLUME INCONCLUSIVE', 'detail': 'Некорректный HTTP-ответ: ' + clean(str(exc))[:120], 'sent': sent, 'replies': replies, 'codes': codes}
     except ssl.SSLError as exc:
         return {'status': 'VOLUME INCONCLUSIVE', 'detail': 'TLS-проба не прошла: ' + clean(str(exc))[:120], 'sent': sent, 'replies': replies, 'codes': codes}
     except OSError as exc:
