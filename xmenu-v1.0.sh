@@ -1519,7 +1519,7 @@ _install_all_step() {
 }
 install_all_missing() {
     line; say "${WHITE}ПЕРВЫЙ ЗАПУСК — ПРОВЕРКА КОМПОНЕНТОВ${RESET}"; line
-    say 'Уже установленные пакеты NFQWS и панели пропускаются. XKeen Auto обновит ядра и выполнит настройку GeoIPSet/autostart.'
+    say 'Установленные пакеты nfqws2 и NFQWS Web будут обновлены. XKeen Auto обновит ядра и настроит GeoIPSet и автозагрузку.'
     # XKEEN_MENU_AUTO_YES=1/true/yes/on отключает подтверждение только для дополнительного NFQWS2 UI.
     _failed=0
     [ "${INTERRUPTED:-0}" = 0 ] || { : > "$ROOT_DIR/first-run-attempted"; say 'Первичная установка прервана.'; return 130; }
