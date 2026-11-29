@@ -906,15 +906,8 @@ install_nfqws2() {
     _arch=$(get_arch) || { say "${RED}Не удалось определить архитектуру Entware.${RESET}"; return 1; }
     case "$_arch" in aarch64|armv7|mipsel|mips|x86_64|x86) ;; *) say "${RED}Не удалось надёжно определить архитектуру Entware.${RESET}"; return 1;; esac
     if is_installed nfqws-keenetic; then
-        say "${YELLOW}Найден старый nfqws-keenetic v1; версии используют разные конфиги.${RESET}"
-        if confirm 'Удалить старый NFQWS v1 и его Web UI для перехода на v2?'; then
-            [ -x /opt/etc/init.d/S51nfqws ] && /opt/etc/init.d/S51nfqws stop >/dev/null 2>&1 || :
-            for _pkg in nfqws-keenetic-web nfqws-keenetic; do
-                if is_installed "$_pkg"; then opkg remove "$_pkg" || return 1; fi
-            done
-        else
-            say 'Оставляю v1; установка v2 отменена.'; return 1
-        fi
+        say 'Обнаружен NFQWS v1. Сохраните конфиг и удалите v1 отдельным действием перед установкой v2.'
+        return 1
     fi
 
     opkg install ca-certificates wget-ssl >/dev/null 2>&1 || :
