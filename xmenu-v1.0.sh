@@ -2984,94 +2984,126 @@ def diagnose(value, transport, dns, direct=False):
     watchdog.start()
     all_rows, chain, visited = [], [], set()
     current = original
+    alternatives = []
+    attempts = 0
     final = None
     dns_fallback = False
     issue = None
     print('\n' + transport.paint('Проверка сайта: ' + host))
     print('Подключение: ' + transport.paint('напрямую, в обход XKeen/nfqws2' if direct else 'через текущие настройки роутера', '33' if direct else '36'))
     try:
-        for hop in range(6):
-            current, name, current_port = parse_url(current)
-            if current in visited:
-                issue = 'Цикл перенаправлений: сайт возвращает на уже проверенный URL.'
-                break
-            visited.add(current)
-            try:
-                ipaddress.ip_address(name)
-                literal = True
-            except ValueError:
-                literal = False
-            if direct and not literal:
-                lookup_started = time.monotonic()
-                addresses, note = reference_dns(name, transport, dns, True, 1)
-                ipv6, note6 = reference_dns(name, transport, dns, True, 28)
-                addresses += ipv6
-                lookup_ms = (time.monotonic() - lookup_started) * 1000
-                lookup_error = None if addresses else note + '; ' + note6
-            else:
-                addresses, lookup_ms, lookup_error = resolve(name, transport)
-            if lookup_error:
-                if direct:
-                    issue = 'Не удалось получить адрес сайта через прямое подключение.'
+        start_hop = 0
+        while True:
+            for hop in range(start_hop, 6):
+                if attempts >= 12 or transport.CANCEL.is_set():
+                    issue = "Лимит проверки: конечная страница не подтверждена."
                     break
-                ips, note = reference_dns(name, transport, dns, direct, 1)
-                ipv6, note6 = reference_dns(name, transport, dns, direct, 28)
-                ips += ipv6
-                if not ips:
-                    issue = 'Не удалось найти адрес сайта. Проверьте домен и настройки DNS.'
+                attempts += 1
+                current, name, current_port = parse_url(current)
+                if current in visited:
+                    issue = 'Цикл перенаправлений: сайт возвращает на уже проверенный URL.'
                     break
-                addresses = ips
-                dns_fallback = True
-            selected = []
-            try:
-                versions = (ipaddress.ip_address(name).version,)
-            except ValueError:
-                versions = (4, 6)
-            for version in versions:
-                choices = [ip for ip in addresses if ipaddress.ip_address(ip).version == version][:2]
-                selected += choices
-            results = []
-            for ip in selected:
-                item = request(current, ip, transport, direct)
-                item.update(step=str(hop + 1) + '. ' + name, dns_ms=lookup_ms, literal=literal)
-                results.append(item)
-                if transport.CANCEL.is_set():
-                    break
-            all_rows.extend(results)
-            good = [item for item in results if item.get('http')]
-            if not good:
-                issue = None
-                if results and all(item['stage'] == 'Маршрут' for item in results):
-                    issue = 'Проверка напрямую не выполнена: маршрут через WAN не подтверждён.'
-                elif any(item['status'] == 'CERT ERROR' for item in results):
-                    issue = 'Не удалось проверить сертификат сайта. Проверьте дату роутера.'
-                elif any(item['stage'] == 'TLS' for item in results):
-                    issue = 'TCP-соединение установлено, но TLS не завершён.'
-                elif any(item['stage'] == 'HTTP' for item in results):
-                    issue = 'Соединение установлено, но HTTP-ответ от сайта не получен.'
+                visited.add(current)
+                try:
+                    ipaddress.ip_address(name)
+                    literal = True
+                except ValueError:
+                    literal = False
+                if direct and not literal:
+                    lookup_started = time.monotonic()
+                    addresses, note = reference_dns(name, transport, dns, True, 1)
+                    ipv6, note6 = reference_dns(name, transport, dns, True, 28)
+                    addresses += ipv6
+                    lookup_ms = (time.monotonic() - lookup_started) * 1000
+                    lookup_error = None if addresses else note + '; ' + note6
                 else:
-                    issue = 'Сайт не ответил на подключение с роутера.'
+                    addresses, lookup_ms, lookup_error = resolve(name, transport)
+                if lookup_error:
+                    if direct:
+                        issue = 'Не удалось получить адрес сайта через прямое подключение.'
+                        break
+                    fallback_started = time.monotonic()
+                    ips, note = reference_dns(name, transport, dns, direct, 1)
+                    ipv6, note6 = reference_dns(name, transport, dns, direct, 28)
+                    ips += ipv6
+                    if not ips:
+                        issue = 'Не удалось найти адрес сайта. Проверьте домен и настройки DNS.'
+                        break
+                    addresses = ips
+                    lookup_ms = (time.monotonic() - fallback_started) * 1000
+                    dns_fallback = True
+                selected = []
+                try:
+                    versions = (ipaddress.ip_address(name).version,)
+                except ValueError:
+                    versions = (4, 6)
+                for version in versions:
+                    choices = [ip for ip in addresses if ipaddress.ip_address(ip).version == version][:2]
+                    selected += choices
+                results = []
+                for ip in selected:
+                    item = request(current, ip, transport, direct)
+                    item.update(step=str(hop + 1) + '. ' + name, dns_ms=lookup_ms, literal=literal)
+                    results.append(item)
+                    if transport.CANCEL.is_set():
+                        break
+                all_rows.extend(results)
+                good = [item for item in results if item.get('http')]
+                if not good:
+                    issue = None
+                    if results and all(item['stage'] == 'Маршрут' for item in results):
+                        issue = 'Проверка напрямую не выполнена: маршрут через WAN не подтверждён.'
+                    elif any(item['status'] == 'CERT ERROR' for item in results):
+                        issue = 'Не удалось проверить сертификат сайта. Проверьте дату роутера.'
+                    elif any(item['stage'] == 'TLS' for item in results):
+                        issue = 'TCP-соединение установлено, но TLS не завершён.'
+                    elif any(item['stage'] == 'HTTP' for item in results):
+                        issue = 'Соединение установлено, но HTTP-ответ от сайта не получен.'
+                    else:
+                        issue = 'Сайт не ответил на подключение с роутера.'
+                    break
+                priority = lambda item: 0 if item['status'] == 'OK' and 200 <= item['http'] < 300 else 1 if item['http'] in (301, 302, 303, 307, 308) and item.get('location') else 2 if item['status'] == 'OK' else 3
+                final = min(good, key=priority)
+                if final['http'] not in (301, 302, 303, 307, 308):
+                    break
+                location = final.get('location')
+                if not location:
+                    issue = 'Сайт перенаправляет запрос, но не сообщает адрес новой страницы.'
+                    break
+                redirects = []
+                destinations = set()
+                for candidate in [final] + [item for item in good if item is not final]:
+                    if candidate['http'] not in (301, 302, 303, 307, 308) or not candidate.get('location'):
+                        continue
+                    try:
+                        destination, _, _ = parse_url(urllib.parse.urljoin(current, candidate['location']))
+                    except ValueError as exc:
+                        issue = 'Недопустимое перенаправление: ' + str(exc)
+                        continue
+                    if destination not in destinations:
+                        destinations.add(destination)
+                        redirects.append((candidate, destination))
+                if not redirects:
+                    break
+                issue = None
+                final, next_url = redirects[0]
+                if hop < 5:
+                    for candidate, alternate in reversed(redirects[1:]):
+                        if alternate not in visited:
+                            alternatives.append((alternate, hop + 1, chain + [(candidate['http'], alternate)], set(visited), dns_fallback))
+                chain.append((final['http'], next_url))
+                if current.startswith('https:') and next_url.startswith('http:'):
+                    print(transport.paint('Переход HTTPS → HTTP: следующий участок без шифрования.', '33'))
+                if hop == 5:
+                    issue = 'Лимит: 5 переходов. Конечная страница не проверена.'
+                    break
+                current = next_url
+            if not alternatives or attempts >= 12 or transport.CANCEL.is_set() or (
+                not issue and final and final["status"] == "OK" and 200 <= final["http"] < 300
+            ):
                 break
-            priority = lambda item: 0 if item['status'] == 'OK' and 200 <= item['http'] < 300 else 1 if item['http'] in (301, 302, 303, 307, 308) and item.get('location') else 2 if item['status'] == 'OK' else 3
-            final = min(good, key=priority)
-            if final['http'] not in (301, 302, 303, 307, 308):
-                break
-            location = final.get('location')
-            if not location:
-                issue = 'Сайт перенаправляет запрос, но не сообщает адрес новой страницы.'
-                break
-            try:
-                next_url, _, _ = parse_url(urllib.parse.urljoin(current, location))
-            except ValueError as exc:
-                issue = 'Недопустимое перенаправление: ' + str(exc)
-                break
-            chain.append((final['http'], next_url))
-            if current.startswith('https:') and next_url.startswith('http:'):
-                print(transport.paint('Переход HTTPS → HTTP: следующий участок без шифрования.', '33'))
-            if hop == 5:
-                issue = 'Лимит: 5 переходов. Конечная страница не проверена.'
-                break
-            current = next_url
+            current, start_hop, chain, visited, dns_fallback = alternatives.pop()
+            final, issue = None, None
     finally:
         watchdog.cancel()
         transport.cleanup_flows()

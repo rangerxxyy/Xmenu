@@ -29,7 +29,7 @@ class SiteTests(unittest.TestCase):
         transport.INPUT_CHAINS = []
 
     def test_url_inputs(self):
-        for value, host, port in [('example.com', 'example.com', 443), ('http://example.com:8080/a?b=c', 'example.com', 8080), ('1.1.1.1', '1.1.1.1', 443), ('2001:4860:4860::8888', '2001:4860:4860::8888', 443), ('https://[::1]:8443/', '::1', 8443)]:
+        for value, host, port in [('example.com', 'example.com', 443), ('example.com.', 'example.com.', 443), ('http://example.com:8080/a?b=c', 'example.com', 8080), ('1.1.1.1', '1.1.1.1', 443), ('2001:4860:4860::8888', '2001:4860:4860::8888', 443), ('https://[::1]:8443/', '::1', 8443)]:
             with self.subTest(value=value):
                 actual = site.parse_url(value)
                 self.assertEqual(actual[1:], (host, port))
@@ -119,6 +119,20 @@ class SiteTests(unittest.TestCase):
         self.assertIn('HTTP 301 → HTTP 200', output)
         self.assertIn('Сайт открывается', output)
         table.assert_called_once()
+
+    def test_alternate_redirect_after_failed_first_destination(self):
+        def resolve(host, *_):
+            if host == 'unreachable.example.com':
+                return [], 10, 'failed'
+            return (['1.1.1.1', '8.8.8.8'] if host == 'example.com' else ['1.1.1.1']), 10, None
+
+        result, output, _ = self.diagnose([
+            self.answer(301, 'https://unreachable.example.com/'),
+            self.answer(302, 'https://working.example.com/'),
+            self.answer(),
+        ], resolver=resolve, references=lambda *args: ([], 'no DNS'))
+        self.assertEqual(result, 0)
+        self.assertIn('HTTP 302 → HTTP 200', output)
 
     def test_dns_fallback_includes_aaaa_only(self):
         calls = []
