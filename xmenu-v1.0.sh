@@ -8390,14 +8390,40 @@ xmenu_opkg_restore_config() {
 }
 
 xmenu_opkg_restore_config_locked() {
-    _orc_conf=/opt/etc/opkg.conf
-    _orc_latest=$(ls -1t "$BACKUP_DIR"/opkg.conf.*.bak 2>/dev/null | sed -n '1p')
-    [ -n "$_orc_latest" ] && [ -r "$_orc_latest" ] || { say 'Резервная копия opkg.conf не найдена.'; return 1; }
-    say "Восстановить $_orc_latest? Текущая конфигурация тоже будет сохранена в резервную копию."
+    _orc_dir=${XMENU_OPKG_CONFIG_DIR:-/opt/etc}
+    _orc_bank=${XMENU_OPKG_BACKUP_DIR:-$BACKUP_DIR}
+    _orc_conf="$_orc_dir/opkg.conf"
+    set --
+    for _orc_path in "$_orc_bank"/opkg.conf*.bak "$_orc_bank"/opkg.conf.bak* \
+                     "$_orc_dir"/opkg.conf*.bak "$_orc_dir"/opkg.conf.bak*; do
+        [ -f "$_orc_path" ] && [ ! -L "$_orc_path" ] && [ -r "$_orc_path" ] || continue
+        case "${_orc_path##*/}" in opkg.conf.*.bak|opkg.conf.bak*|opkg.conf-*.bak|opkg.conf_*.bak) ;; *) continue ;; esac
+        _orc_duplicate=0
+        for _orc_seen do
+            [ "$_orc_seen" != "$_orc_path" ] || _orc_duplicate=1
+        done
+        [ "$_orc_duplicate" = 1 ] || set -- "$@" "$_orc_path"
+    done
+    [ "$#" -gt 0 ] || { say 'Резервная копия opkg.conf не найдена.'; return 1; }
+    _orc_index=0
+    for _orc_path do
+        _orc_index=$((_orc_index + 1))
+        menu_item "$_orc_index" "$_orc_path"
+    done
+    _read_or_eof 'Номер копии (Enter — назад): ' || return 0
+    case "$_read_value" in ''|0) return 0 ;; *[!0-9]*|0*) return 1 ;; esac
+    _orc_index=0
+    _orc_selected=''
+    for _orc_path do
+        _orc_index=$((_orc_index + 1))
+        if [ "$_orc_index" = "$_read_value" ]; then _orc_selected=$_orc_path; break; fi
+    done
+    [ -n "$_orc_selected" ] || { say 'Неверный номер копии.'; return 1; }
+    say "Восстановить $_orc_selected? Текущая конфигурация тоже будет сохранена в резервную копию."
     confirm 'Восстановить резервную копию OPKG?' || { say 'Восстановление отменено.'; return 1; }
-    backup_file "$_orc_conf" || return 1
-    _orc_tmp="/opt/etc/.opkg.conf.restore.$$"
-    cp -p "$_orc_latest" "$_orc_tmp" || { rm -f "$_orc_tmp"; return 1; }
+    backup_file "$_orc_conf" "$_orc_bank" || return 1
+    _orc_tmp=$(mktemp "$_orc_dir/.opkg.conf.restore.XXXXXX") || return 1
+    cp -p "$_orc_selected" "$_orc_tmp" || { rm -f "$_orc_tmp"; return 1; }
     mv -f "$_orc_tmp" "$_orc_conf" || { rm -f "$_orc_tmp"; return 1; }
     say "${GREEN}Конфигурация OPKG восстановлена из бэкапа.${RESET}"
 }
