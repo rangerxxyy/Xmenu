@@ -6138,7 +6138,9 @@ def external(ip, ports):
     for kind, port, ident, nodes in pending:
         for node, info in nodes.items():
             rows.append({'kind': kind, 'port': port, 'node': clean('/'.join(str(x) for x in info[1:3])), 'status': 'PENDING', 'ms': None})
-    if not any(row['status'] in ('OPEN', 'REPLY', 'REFUSED', 'TIMEOUT', 'NO REPLY') for row in rows) and not CANCEL.is_set() and stage_deadline - time.monotonic() > 4:
+    verified = {(row['kind'], row['port']) for row in rows if row['status'] in ('OPEN', 'REPLY', 'REFUSED')}
+    requested = {('ping', None)} | {('tcp', port) for port in target_ports}
+    if requested - verified and not CANCEL.is_set() and stage_deadline - time.monotonic() > 4:
         rows += globalping(ip, ports, min(18, stage_deadline - time.monotonic()))
     return rows
 
