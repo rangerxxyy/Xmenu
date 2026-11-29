@@ -11094,7 +11094,8 @@ main() {
         install-awg-manager) install_awg_manager; return $? ;;
         backup) backup_configs; return $? ;;
         opkg-settings) opkg_settings_menu; return $? ;;
-        *) : ;;
+        menu) : ;;
+        *) say "Неизвестная команда Xmenu: $1" >&2; return 2 ;;
     esac
     # Проверка последней версии работает в фоне: меню не ждёт GitHub/зеркала и не зависит от opkg.
     xmenu_start_update_check || :
