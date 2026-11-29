@@ -7872,16 +7872,23 @@ update_xmenu_script() {
         say "${RED}В загруженном файле отсутствует корректная APP_VERSION. Текущий скрипт сохранён.${RESET}"
         return 1
     }
-    if [ "$_ux_remote_version" = "$APP_VERSION" ]; then
+    _ux_installed_version=$APP_VERSION
+    if [ -f "$_ux_target" ]; then
+        _ux_disk_version=$(xmenu_extract_version "$_ux_target")
+        if xmenu_valid_version "$_ux_disk_version" && version_is_older "$_ux_installed_version" "$_ux_disk_version"; then
+            _ux_installed_version=$_ux_disk_version
+        fi
+    fi
+    if [ "$_ux_remote_version" = "$_ux_installed_version" ]; then
         if [ -f "$_ux_target" ] && cmp -s "$_ux_tmp" "$_ux_target"; then
             rm -f "$_ux_tmp"
             say "${GREEN}Установлена актуальная Xmenu v$APP_VERSION; локальный и серверный файлы совпадают.${RESET}"
             return 0
         fi
         say "${YELLOW}Код на GitHub отличается при той же версии v$APP_VERSION. Обновляю файл...${RESET}"
-    elif version_is_older "$_ux_remote_version" "$APP_VERSION"; then
+    elif version_is_older "$_ux_remote_version" "$_ux_installed_version"; then
         rm -f "$_ux_tmp"
-        say "${YELLOW}На сервере Xmenu v$_ux_remote_version, но локально v$APP_VERSION. Откат запрещён; проверь файл $XMENU_UPDATE_URL.${RESET}"
+        say "${YELLOW}На сервере Xmenu v$_ux_remote_version, но локально v$_ux_installed_version. Откат запрещён; проверь файл $XMENU_UPDATE_URL.${RESET}"
         return 1
     else
         _ux_compare_rc=$?
