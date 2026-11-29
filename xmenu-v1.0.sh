@@ -1359,7 +1359,8 @@ install_xkeen_ui_umarcheh001() {
     elif xkeen_ui_umar_is_installed; then
         confirm 'Обновить XKeen UI umarcheh001?' || { say 'Отменено.'; return 1; }
     fi
-    _uiwork="$ROOT_DIR/xkeen-ui-umar-$$"
+    mkdir -p "$ROOT_DIR" || return 1
+    _uiwork=$(mktemp -d "$ROOT_DIR/xkeen-ui-umar.XXXXXX") || return 1
     _uiarchive="$_uiwork/xkeen-ui-routing.tar.gz"
     _uichecksum="$_uiwork/xkeen-ui-routing.tar.gz.sha256"
     _uistage="$_uiwork/stage"
