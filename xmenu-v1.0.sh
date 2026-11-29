@@ -1402,7 +1402,10 @@ install_xkeen_ui_umarcheh001() {
         _uiold=''
     fi
     mv "$_uistage/xkeen-ui" /opt/xkeen-ui || {
-        [ -n "$_uiold" ] && mv "$_uiold" /opt/xkeen-ui
+        if [ -n "$_uiold" ] && { [ -e /opt/xkeen-ui ] || [ -L /opt/xkeen-ui ] || ! mv "$_uiold" /opt/xkeen-ui; }; then
+            say "Не удалось вернуть панель. Прежние файлы: $_uiold"
+            return 1
+        fi
         rm -rf "$_uiwork"; say 'Не удалось разместить файлы панели.'; return 1
     }
     say 'Запускаю официальный install.sh umarcheh001...'
@@ -1416,7 +1419,10 @@ install_xkeen_ui_umarcheh001() {
     if [ "$_uirc" -ne 0 ]; then
         say "${RED}Установщик завершился с кодом $_uirc.${RESET}"
         rm -rf /opt/xkeen-ui
-        if [ -n "$_uiold" ] && [ -d "$_uiold" ]; then mv "$_uiold" /opt/xkeen-ui || :; fi
+        if [ -n "$_uiold" ] && { [ -e /opt/xkeen-ui ] || [ -L /opt/xkeen-ui ] || ! mv "$_uiold" /opt/xkeen-ui; }; then
+            say "Не удалось вернуть панель. Прежние файлы: $_uiold"
+            return "$_uirc"
+        fi
         rm -rf "$_uiwork"
         return "$_uirc"
     fi
