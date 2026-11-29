@@ -9746,7 +9746,7 @@ xmenu_dot_doh_ensure_port() {
     awk -v var="$_xdep_var" -v port="$_xdep_port" '
         BEGIN { done=0 }
         $0 ~ "^[[:space:]]*" var "=" && !done {
-            value=$0; sub(/^[^=]*=/, "", value); gsub(/[\"\047[:space:]]/, "", value)
+            value=$0; sub(/^[^=]*=/, "", value); sub(/[[:space:]]+#.*$/, "", value); gsub(/[\"\047[:space:]]/, "", value)
             if (value=="") value=port; else value=value "," port
             print var "=" value; done=1; next
         }
