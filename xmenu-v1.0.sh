@@ -964,7 +964,7 @@ install_nf_web() {
         2) say "${YELLOW}Не удалось определить состояние TCP 90 (нет netstat/ss и procfs). Продолжить с осторожностью.${RESET}"; confirm 'Продолжить?' || return 1 ;;
     esac
     if ! is_installed nfqws2-keenetic && ! is_installed nfqws-keenetic; then
-        if [ "$(get_ui_lang)" = en ]; then say 'Install nfqws2 (menu option 4) or NFQWS v1 first.'; else say 'Сначала установи nfqws2 (пункт 4) или NFQWS v1.'; fi
+        if [ "$(get_ui_lang)" = en ]; then say 'Install nfqws2 or NFQWS v1 first.'; else say 'Сначала установи nfqws2 или NFQWS v1.'; fi
         return 1
     fi
     opkg install ca-certificates wget-ssl >/dev/null 2>&1 || :
@@ -989,7 +989,7 @@ install_nf_web2() {
     line; say "${CYAN}nfqws-ui (nfqws2-ui)${RESET}"
     require_opkg || return 1
     if ! is_installed nfqws2-keenetic; then
-        say 'Сначала установи nfqws2 (пункт 4).'
+        say 'Сначала установи nfqws2.'
         return 1
     fi
 
@@ -9082,7 +9082,7 @@ xmenu_discord_xkeen_exclude() (
 )
 
 xmenu_discord_menu() {
-    xmenu_discord_nfqws2_ready || { say 'Для Discord Fix сначала установи nfqws2 (пункт 4).'; return 1; }
+    xmenu_discord_nfqws2_ready || { say 'Для Discord Fix сначала установи nfqws2.'; return 1; }
     _xdm_lang=$(get_ui_lang)
     while :; do
         if [ "$_xdm_lang" = en ]; then
