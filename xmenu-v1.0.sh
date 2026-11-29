@@ -9370,8 +9370,8 @@ xmenu_dns_domain_presets() {
 xmenu_dns_remove_menu() {
     _xdrem_tmp="${ROOT_DIR}/.dns-upstreams.$$"
     mkdir -p "$ROOT_DIR" || return 1
-    umask 077
-    xmenu_dns_ndmc 'show dns-proxy' 2>/dev/null | awk '
+    _xdrem_listing=$(xmenu_dns_ndmc 'show dns-proxy' 2>/dev/null) || { say 'Не удалось прочитать настройки DNS через ndmc.'; return 1; }
+    printf '%s\n' "$_xdrem_listing" | (umask 077; awk '
         function emit() {if(type=="dot") print "dot|" addr "|" port "|" domain; else if(type=="doh") print "doh|" uri "||" domain}
         /^ *proxy-name:/ {if(type=="dot"&&addr!="") emit(); if(type=="doh"&&uri!="") emit(); scope=$2; type=""; addr=port=uri=domain=""; next}
         /^ *proxy-tls:/ {type=(scope=="System"?"dot":""); next}
@@ -9385,7 +9385,7 @@ xmenu_dns_remove_menu() {
         type=="doh"&&$1=="uri:" {uri=$2; next}
         type=="doh"&&$1=="domain:" {domain=$2; next}
         END {if(type=="dot"&&addr!="") emit(); if(type=="doh"&&uri!="") emit()}
-    ' > "$_xdrem_tmp"
+    ' > "$_xdrem_tmp") || { rm -f "$_xdrem_tmp"; return 1; }
     if [ ! -s "$_xdrem_tmp" ]; then rm -f "$_xdrem_tmp"; say 'Общие DoT/DoH серверы не найдены.'; return 0; fi
     say 'Общие upstream серверы (записи интернет-фильтров не удаляются этим пунктом):'
     _xdrem_n=0
