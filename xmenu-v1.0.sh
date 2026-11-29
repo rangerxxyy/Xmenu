@@ -6611,7 +6611,7 @@ def main():
             run_stage(report, '3/6 · Дополнительные порты, UDP и MTU', jobs, quiet)
             jobs = []
             if not private and END_TIME - time.monotonic() > .1:
-                candidates = sorted(selected_ports, key=lambda p: {'TIMEOUT': 0, 'PROHIBITED': 0, 'OPEN': 1, 'REFUSED': 2}.get(report['tcp'][p]['status'], 3))
+                candidates = sorted(report['tcp'], key=lambda p: {'TIMEOUT': 0, 'PROHIBITED': 0, 'OPEN': 1, 'REFUSED': 2}.get(report['tcp'][p]['status'], 3))
                 compare = comparison_ports(candidates)
                 report['settings']['external_tcp_ports'] = compare
                 jobs.append((('external', None), external, (ip, compare)))
