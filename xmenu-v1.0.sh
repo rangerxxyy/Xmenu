@@ -2763,7 +2763,7 @@ def parse_url(value):
     try:
         host = str(ipaddress.ip_address(host))
     except ValueError:
-        if len(host) > 253 or any(not re.fullmatch(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?', label) for label in host.split('.')):
+        if len(host) > 253 or any(not re.fullmatch(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?', label) for label in (host[:-1] if host.endswith('.') else host).split('.')):
             raise ValueError('Некорректное имя сайта.')
     port = parsed.port if parsed.port is not None else (443 if parsed.scheme == 'https' else 80)
     if not 1 <= port <= 65535:
@@ -2833,7 +2833,7 @@ def request(url, ip, transport, direct=False, accept='*/*', read_limit=16384):
             data['stage'] = 'TLS'
             context = ssl.create_default_context()
             started = time.monotonic()
-            sock = context.wrap_socket(sock, server_hostname=host)
+            sock = context.wrap_socket(sock, server_hostname=host.rstrip('.'))
             with transport.SOCKET_LOCK:
                 transport.ACTIVE_SOCKETS.add(sock)
             data['tls_ms'] = (time.monotonic() - started) * 1000
