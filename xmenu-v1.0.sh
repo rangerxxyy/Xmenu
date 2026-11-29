@@ -2291,6 +2291,24 @@ strategy_menu() {
     return "$_sms_rc"
 }
 
+apply_strategy_and_restart() (
+    _as_source=$1 _as_conf=$2 _as_init=$3
+    [ -x "$_as_init" ] || { say "Стратегия не применена: не найден $_as_init."; return 1; }
+    [ -f "$_as_conf" ] || return 1
+    backup_file "$_as_conf" || return 1
+    _as_backup=$_dest
+    replace_shell_config "$_as_source" "$_as_conf" || { say "Не удалось применить конфиг."; return 1; }
+    if "$_as_init" restart; then return 0; fi
+    if ! replace_shell_config "$_as_backup" "$_as_conf"; then
+        say "Перезапуск не удался и конфиг не удалось восстановить. Бэкап: $_as_backup"
+    elif "$_as_init" restart; then
+        say "Перезапуск с новой стратегией не удался. Прежний конфиг восстановлен, сервис перезапущен."
+    else
+        say "Прежний конфиг восстановлен, но сервис не удалось перезапустить. Бэкап: $_as_backup"
+    fi
+    return 1
+)
+
 strategy_menu_session() {
     sync_strategies || { _rc=$?; [ "$_rc" -eq 130 ] && return 130; return 1; }
     _active=$(active_conf) || {
@@ -2446,16 +2464,11 @@ XMENU_STRATEGY_ORDER
             say "${RED}Стратегия не применена: не удалось подготовить необходимые lists.${RESET}"
             return 1
         fi
-        backup_file "$_conf" || { cleanup; rm -f "$_tmp" "$_tmp.norm"; return 1; }
-        replace_shell_config "$_tmp" "$_conf" || { cleanup; rm -f "$_tmp" "$_tmp.norm"; say 'Не удалось применить конфиг.'; return 1; }
-        printf '%s\n' "$_name" > "$ROOT_DIR/active-strategy-nfqws$_ver" || say 'Не удалось сохранить имя активной стратегии для автообновления.'
         case "$_ver" in 2) _init=/opt/etc/init.d/S51nfqws2;; 1) _init=/opt/etc/init.d/S51nfqws;; esac
         _strategy_apply_rc=0
-        if [ -x "$_init" ]; then
-            "$_init" restart || { say "${RED}Конфиг применён, но перезапуск $_init завершился ошибкой.${RESET}"; _strategy_apply_rc=1; }
-        else
-            say "${YELLOW}Конфиг применён, но init-скрипт $_init не найден; перезапусти NFQWS вручную.${RESET}"
-            _strategy_apply_rc=1
+        apply_strategy_and_restart "$_tmp" "$_conf" "$_init" || _strategy_apply_rc=$?
+        if [ "$_strategy_apply_rc" -eq 0 ]; then
+            printf '%s\n' "$_name" > "$ROOT_DIR/active-strategy-nfqws$_ver" || say "Не удалось сохранить имя активной стратегии для автообновления."
         fi
         cleanup
         if [ "$_strategy_apply_rc" -eq 0 ]; then
