@@ -1,6 +1,6 @@
 #!/bin/sh
-# Xmenu ◆ v1.4.8 — Entware / BusyBox ash
-APP_VERSION="1.4.8"
+# Xmenu ◆ v1.4.9 — Entware / BusyBox ash
+APP_VERSION="1.4.9"
 # XKEEN_MENU_AUTO_YES=1/true/yes/on отключает подтверждение только для NFQWS2 UI в install-all.
 ROOT_DIR="/opt/etc/xmenu"
 BACKUP_DIR="$ROOT_DIR/backups"
@@ -2842,7 +2842,7 @@ def request(url, ip, transport, direct=False, accept='*/*', read_limit=16384):
             data['cert_expires'] = certificate.get('notAfter')
         data['stage'] = 'HTTP'
         target = urllib.parse.urlunsplit(('', '', parsed.path or '/', parsed.query, ''))
-        headers = 'GET ' + target + ' HTTP/1.1\r\nHost: ' + parsed.netloc + '\r\nUser-Agent: Xmenu/1.4.8\r\nAccept: ' + accept + '\r\nAccept-Encoding: identity\r\nConnection: close\r\n\r\n'
+        headers = 'GET ' + target + ' HTTP/1.1\r\nHost: ' + parsed.netloc + '\r\nUser-Agent: Xmenu/1.4.9\r\nAccept: ' + accept + '\r\nAccept-Encoding: identity\r\nConnection: close\r\n\r\n'
         sock.settimeout(transport.remaining(min(3, max(.001, deadline - time.monotonic()))))
         started = time.monotonic()
         sock.sendall(headers.encode('ascii'))
@@ -5773,7 +5773,7 @@ def fetch_json(url, timeout=6, payload=None):
         timer.start()
         path = urllib.parse.urlunsplit(('', '', parsed.path or '/', parsed.query, ''))
         data = json.dumps(payload).encode('utf-8') if payload is not None else b''
-        headers = ('POST' if payload is not None else 'GET') + ' ' + path + ' HTTP/1.1\r\nHost: ' + parsed.hostname + '\r\nAccept: application/json\r\nUser-Agent: Xmenu/1.4.8\r\nConnection: close\r\n'
+        headers = ('POST' if payload is not None else 'GET') + ' ' + path + ' HTTP/1.1\r\nHost: ' + parsed.hostname + '\r\nAccept: application/json\r\nUser-Agent: Xmenu/1.4.9\r\nConnection: close\r\n'
         if payload is not None:
             headers += 'Content-Type: application/json\r\nContent-Length: ' + str(len(data)) + '\r\n'
         sock.sendall((headers + '\r\n').encode('ascii') + data)
@@ -6550,7 +6550,7 @@ def main():
     path_route = inspect_route(ip, path)
     path['local_filter'] = inspect_filter(ip, path)
     skipped = lambda port: {'status': 'SKIPPED', 'port_state': 'UNKNOWN', 'ms': None, 'port': port, 'attempts': []}
-    report = {'schema_version': 2, 'version': '1.4.8', 'generated_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), 'ip': ip, 'ports': ports, 'path': path, 'route': path_route, 'tcp': {p: skipped(p) for p in ports}, 'udp': {}, 'http': {}, 'sni_name': args.sni, 'sni_dns': {}, 'sni_tls': {}, 'volume': {'status': 'SKIPPED', 'detail': 'Проба запускается, если TCP/443 доступен'}, 'tls': {}, 'syn': {}, 'services': {}, 'discovery': {'status': 'SKIPPED', 'ports': []}, 'routing': {}, 'controls': {}, 'traces': {}, 'external': [], 'external_status': 'DISABLED' if private else 'NOT_NEEDED', 'stages': [], 'errors': [], 'ping': {'status': 'SKIPPED', 'sent': 0, 'received': 0, 'rtts': [], 'events': []}, 'settings': {'external_allowed': not private, 'timeout': args.timeout, 'max_workers': 3, 'max_hops': args.hops, 'discovery_port_cap': MAX_DISCOVERY_PORTS, 'total_port_cap': MAX_TOTAL_PORTS}, 'dependencies': {name: bool(shutil.which(name)) for name in ('ip', 'iptables', 'ip6tables', 'nft', 'nmap', 'mtr', 'curl', 'jq')}}
+    report = {'schema_version': 2, 'version': '1.4.9', 'generated_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), 'ip': ip, 'ports': ports, 'path': path, 'route': path_route, 'tcp': {p: skipped(p) for p in ports}, 'udp': {}, 'http': {}, 'sni_name': args.sni, 'sni_dns': {}, 'sni_tls': {}, 'volume': {'status': 'SKIPPED', 'detail': 'Проба запускается, если TCP/443 доступен'}, 'tls': {}, 'syn': {}, 'services': {}, 'discovery': {'status': 'SKIPPED', 'ports': []}, 'routing': {}, 'controls': {}, 'traces': {}, 'external': [], 'external_status': 'DISABLED' if private else 'NOT_NEEDED', 'stages': [], 'errors': [], 'ping': {'status': 'SKIPPED', 'sent': 0, 'received': 0, 'rtts': [], 'events': []}, 'settings': {'external_allowed': not private, 'timeout': args.timeout, 'max_workers': 3, 'max_hops': args.hops, 'discovery_port_cap': MAX_DISCOVERY_PORTS, 'total_port_cap': MAX_TOTAL_PORTS}, 'dependencies': {name: bool(shutil.which(name)) for name in ('ip', 'iptables', 'ip6tables', 'nft', 'nmap', 'mtr', 'curl', 'jq')}}
     quiet = args.json
     try:
         if not quiet:
