@@ -4076,7 +4076,7 @@ def cell(result, transport='UDP'):
         return '—'
     if transport != 'UDP':
         answers = list(result['domains'].values())
-        good = [a['ms'] for a in answers if not a['error'] and not a['tc'] and a['rcode'] == 0]
+        good = [a['ms'] for a in answers if not a['error'] and not a['tc'] and a['rcode'] == 0 and a['ips']]
         if good:
             return f'{min(good):.1f}ms'
         control = next((a for a in answers if a['error'] or a['rcode'] or not a['ips']), result['control'])
@@ -4088,6 +4088,8 @@ def cell(result, transport='UDP'):
         return 'TRUNCATED'
     if control['rcode']:
         return {2: 'SERVFAIL', 3: 'NXDOMAIN', 5: 'REFUSED'}.get(control['rcode'], 'RCODE ' + str(control['rcode']))
+    if transport != 'UDP' and not control['ips']:
+        return 'EMPTY'
     return f"{control['ms']:.1f}ms"
 
 
