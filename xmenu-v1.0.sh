@@ -8810,6 +8810,10 @@ xmenu_dropbear_fix() {
     esac
     _xdf_port=$(sed -n 's/^PORT=//p' "$_xdf_conf" | head -n 1 | tr -d '\r')
     case "$_xdf_port" in ''|*[!0-9]*) _xdf_port=222 ;; esac
+    if [ "$_xdf_port" = 22 ] && port_state 222; then
+        say 'Порт 222 уже занят. Настройки Dropbear оставлены без изменений.'
+        return 1
+    fi
     say 'Будут изменены PORT 22 → 222 и PIDFILE /opt/var/run → /var/run.'
     say 'Entware Dropbear будет перезапущен в фоне, текущая SSH-сессия оборвётся.'
     if [ "$_xdf_reset" = 1 ]; then say 'Пароль root Entware станет keenetic.'; fi
