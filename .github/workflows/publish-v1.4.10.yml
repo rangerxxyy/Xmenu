@@ -1,0 +1,16 @@
+name: Publish Xmenu 1.4.10
+on:
+  push:
+    branches:
+      - temp/publish-v1.4.10
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish release and script
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create v1.4.10 xmenu-v1.0.sh --repo rangerxxyy/Xmenu --title '1.4.10' --notes-file docs/releases/v1.4.10.md --target f44e3b1
