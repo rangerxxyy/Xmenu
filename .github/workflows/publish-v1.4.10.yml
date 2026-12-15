@@ -1,0 +1,42 @@
+name: Publish Xmenu 1.4.10
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/publish-v1.4.10.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: ${{ github.repository == 'rangerxxyy/Xmenu' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Publish Xmenu 1.4.10 from verified revision' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      RELEASE_SHA: f44e3b1be898a95f63270b2969f9a81d56e10c8c
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: f44e3b1be898a95f63270b2969f9a81d56e10c8c
+      - name: Verify release files
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+          sh -n xmenu-v1.0.sh
+          sha256sum -c SHA256SUMS
+          sha256sum -c strategies/nfqws2/SHA256SUMS
+          test -s docs/releases/v1.4.10.md
+      - name: Publish stable release and script
+        run: |
+          set -euo pipefail
+          gh release create v1.4.10 xmenu-v1.0.sh \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$RELEASE_SHA" \
+            --title '1.4.10' \
+            --notes-file docs/releases/v1.4.10.md \
+            --latest
+          gh release view v1.4.10 --repo "$GITHUB_REPOSITORY" --json url,tagName,isPrerelease,isDraft,assets
